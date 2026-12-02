@@ -1,0 +1,12 @@
+services:
+  app:
+    build: ./backend
+    env_file: backend/.env
+    environment:
+      REDIS_URL: redis://redis:6379/0
+    ports: ["8080:8080"]   # app at http://localhost:8080 , API docs at /docs
+    depends_on: [redis]
+
+  redis:
+    image: redis:7-alpine
+    ports: ["6379:6379"]

@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>TravelTogether: plan NYC days out with friends</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800;900&family=Overpass+Mono:wght@400;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <div class="ceiling" aria-hidden="true"></div>
+
+  <header class="topbar">
+    <a class="wordmark" href="/">TravelTogether</a>
+    <p class="tagline">NYC days out with friends. Real subway times, real prices, one shared plan.</p>
+    <button class="invite-btn" id="inviteBtn" type="button" hidden>Copy invite link</button>
+  </header>
+  <div class="demo-banner" id="demoBanner" hidden>Demo mode: sample data, not live results.</div>
+
+  <main>
+    <!-- ================= Board ================= -->
+    <section class="board-wrap" aria-labelledby="boardTitle">
+      <div class="board">
+        <div class="board-head">
+          <h1 id="boardTitle" class="board-title">Where to today?</h1>
+          <span class="board-clock" id="clock" aria-label="Current time in New York"></span>
+        </div>
+        <div class="board-cols" aria-hidden="true"><span>Neighborhood</span><span>Lines</span><span>Min</span></div>
+        <ol class="board-rows" id="boardRows"></ol>
+        <p class="board-foot" id="boardFoot">Set up your trip to see travel times from your start.</p>
+      </div>
+    </section>
+
+    <!-- ================= Steps ================= -->
+    <nav class="route" aria-label="Trip steps">
+      <ol>
+        <li data-step="setup"><a href="#setup"><span class="stop"></span>Set up</a></li>
+        <li data-step="discover"><a href="#discover"><span class="stop"></span>Swipe</a></li>
+        <li data-step="crew"><a href="#crew"><span class="stop"></span>Friends</a></li>
+        <li data-step="plan"><a href="#plan"><span class="stop"></span>Plan</a></li>
+      </ol>
+    </nav>
+
+    <!-- ================= Setup ================= -->
+    <section class="panel setup" id="setup" aria-labelledby="setupTitle">
+      <div class="panel-head">
+        <h2 id="setupTitle">Plan a trip</h2>
+        <p class="join-note" id="joinNote" hidden></p>
+      </div>
+      <form id="setupForm" class="form-grid" novalidate>
+        <fieldset class="trip-only">
+          <legend>The trip</legend>
+          <label class="field wide">Start from
+            <input id="startLocation" required placeholder="An NYC address or place, e.g. Columbia University" />
+          </label>
+          <label class="field">Date <input type="date" id="startDate" required /></label>
+          <div class="field">
+            <span>Days</span>
+            <div class="stepper" data-for="days"><button type="button" data-d="-1" aria-label="Fewer days">−</button><output id="days">1</output><button type="button" data-d="1" aria-label="More days">+</button></div>
+          </div>
+          <div class="field">
+            <span>Group size</span>
+            <div class="stepper" data-for="groupSize"><button type="button" data-d="-1" aria-label="Smaller group">−</button><output id="groupSize">3</output><button type="button" data-d="1" aria-label="Bigger group">+</button></div>
+          </div>
+          <label class="field slider">Max travel per ride <output id="maxTravelOut">45 min</output>
+            <input type="range" id="maxTravel" min="10" max="90" step="5" value="45" />
+          </label>
+          <div class="field">
+            <span>Restaurant prices</span>
+            <div class="segmented" id="priceLevel" role="radiogroup" aria-label="Highest price level">
+              <button type="button" role="radio" data-v="1">$</button><button type="button" role="radio" data-v="2" aria-checked="true">$$</button><button type="button" role="radio" data-v="3">$$$</button><button type="button" role="radio" data-v="4">$$$$</button>
+            </div>
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend>You</legend>
+          <label class="field">Your name <input id="memberName" required maxlength="40" placeholder="Name" /></label>
+          <label class="field slider">Your budget per person <output id="budgetOut">$80</output>
+            <input type="range" id="budget" min="20" max="400" step="5" value="80" />
+          </label>
+          <div class="field wide">
+            <span>Into</span>
+            <div class="chips" id="interests" role="group" aria-label="Interests"></div>
+          </div>
+          <div class="field wide">
+            <span>Cuisines</span>
+            <div class="chips" id="cuisines" role="group" aria-label="Cuisines"></div>
+          </div>
+          <label class="field wide">One veto <input id="veto" maxlength="60" placeholder="e.g. no nightlife" /></label>
+        </fieldset>
+        <div class="form-actions">
+          <button class="btn-primary" id="setupBtn" type="submit">Start planning</button>
+          <p class="status" id="setupStatus" role="status" aria-live="polite"></p>
+        </div>
+      </form>
+    </section>
+
+    <!-- ================= Discover ================= -->
+    <section class="discover" id="discover" aria-labelledby="discoverTitle" hidden>
+      <div class="discover-head">
+        <h2 id="discoverTitle">Swipe to vote</h2>
+        <div class="tabs" role="tablist" aria-label="What to swipe on">
+          <button role="tab" id="tabHoods" aria-selected="true" type="button">Neighborhoods</button>
+          <button role="tab" id="tabPlaces" aria-selected="false" type="button" disabled>Places</button>
+        </div>
+        <label class="hood-pick" id="hoodPickWrap" hidden>In
+          <select id="hoodPick"></select>
+        </label>
+      </div>
+      <p class="hint">Drag the card, or use the buttons. Arrow keys work too: right likes it, left skips it, up saves it for later.</p>
+
+      <div class="deck-wrap">
+        <div class="deck" id="deck" aria-live="polite"></div>
+        <div class="deck-actions">
+          <button class="swipe-btn no" id="btnNo" type="button" aria-label="Skip">✕</button>
+          <button class="swipe-btn save" id="btnSave" type="button" aria-label="Save for later">★</button>
+          <button class="swipe-btn yes" id="btnYes" type="button" aria-label="Like">♥</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= Crew + Import ================= -->
+    <div class="duo" id="crew" hidden>
+      <section class="panel" aria-labelledby="crewTitle">
+        <div class="panel-head">
+          <h2 id="crewTitle">Friends and votes</h2>
+          <div class="cap" id="groupCap"></div>
+        </div>
+        <p class="panel-note">Send the invite link. Friends add their budget and interests, then swipe too.</p>
+        <div class="invite-row">
+          <input id="inviteUrl" readonly aria-label="Invite link" />
+          <button class="btn-ghost small" id="copyInvite" type="button">Copy</button>
+        </div>
+        <ul class="members" id="members"></ul>
+        <h3 class="sub">Top votes</h3>
+        <ol class="votes" id="votes"><li class="empty">No votes yet. Start swiping.</li></ol>
+      </section>
+
+      <section class="panel" aria-labelledby="importTitle">
+        <div class="panel-head"><h2 id="importTitle">Add places from social media</h2></div>
+        <p class="panel-note">Paste TikTok or YouTube links, or a caption. For Instagram, add a screenshot. Every place is checked on Google Maps before it's added.</p>
+        <form id="importForm">
+          <label class="sr-only" for="importText">Links or caption</label>
+          <textarea id="importText" rows="3" placeholder="https://www.tiktok.com/@…  or paste the caption"></textarea>
+          <label class="dropzone" id="dropzone">
+            <input type="file" id="fileInput" accept="image/*" multiple />
+            <span class="drop-title">Drop screenshots here</span>
+            <span class="drop-sub">or click to choose files</span>
+          </label>
+          <ul class="thumbs" id="thumbs"></ul>
+          <button class="btn-ghost" id="importBtn" type="submit">Find the places</button>
+        </form>
+        <ul class="import-results" id="importResults"></ul>
+      </section>
+    </div>
+
+    <!-- ================= Plan ================= -->
+    <div class="go" id="planGo" hidden>
+      <button class="btn-primary" id="buildBtn" type="button">Build our itinerary</button>
+      <p class="status" id="buildStatus" role="status" aria-live="polite"></p>
+    </div>
+
+    <section class="result" id="plan" hidden aria-labelledby="planTitle">
+      <div class="result-head">
+        <h2 id="planTitle"></h2>
+        <p class="narrative" id="narrative"></p>
+      </div>
+      <ul class="advisories" id="advisories"></ul>
+
+      <div class="day-tabs" id="dayTabs" role="tablist" aria-label="Days"></div>
+
+      <div class="result-grid">
+        <div class="itinerary">
+          <ol class="line" id="line"></ol>
+        </div>
+        <aside>
+          <div class="receipt" id="receipt">
+            <div class="receipt-top"><strong>TravelTogether</strong><span id="receiptMeta"></span></div>
+            <ul class="receipt-items" id="receiptItems"></ul>
+            <div class="receipt-total"><span>Total per person</span><strong id="receiptTotal"></strong></div>
+            <div class="meter" aria-hidden="true"><span id="meterFill"></span></div>
+            <p class="receipt-cap" id="receiptCap"></p>
+            <div class="stamp" id="stamp">Fits budget</div>
+          </div>
+          <div class="fit">
+            <h3>How it fits each person</h3>
+            <ul id="fitList"></ul>
+          </div>
+        </aside>
+      </div>
+    </section>
+  </main>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

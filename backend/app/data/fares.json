@@ -1,0 +1,9 @@
+{
+  "_README": "Official NYC subway/local bus fare per ride, copied by hand from MTA's website. Google Routes usually doesn't return a fare, so this is the source. Leave usd null until you've looked it up: the app then shows the fare as n/a instead of guessing.",
+  "_checked": "YYYY-MM-DD",
+  "subway_bus": {
+    "agency": "MTA New York City Transit",
+    "usd": null,
+    "source_url": "https://new.mta.info/fares"
+  }
+}

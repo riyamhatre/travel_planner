@@ -1,0 +1,24 @@
+{
+  "_README": "Curated starting list of NYC neighborhoods for the swipe deck. Tags are the team's own picks (shown as 'Curated by TravelTogether'); coordinates and travel times come from Google at runtime. Add or edit freely.",
+  "neighborhoods": [
+    {"id": "west-village", "name": "West Village", "borough": "Manhattan", "tags": ["food", "cafes", "nightlife", "shopping"], "blurb": "Tree-lined streets, small restaurants and late-night bars."},
+    {"id": "soho", "name": "SoHo", "borough": "Manhattan", "tags": ["shopping", "food", "cafes"], "blurb": "Cast-iron buildings and some of the city's busiest shopping streets."},
+    {"id": "lower-east-side", "name": "Lower East Side", "borough": "Manhattan", "tags": ["food", "nightlife", "museums"], "blurb": "Classic delis, small galleries and a lively bar scene."},
+    {"id": "chinatown", "name": "Chinatown", "borough": "Manhattan", "tags": ["food", "shopping"], "blurb": "Dumplings, bakeries and busy market streets."},
+    {"id": "chelsea", "name": "Chelsea", "borough": "Manhattan", "tags": ["museums", "nature", "food", "shopping"], "blurb": "Art galleries, the High Line and Chelsea Market."},
+    {"id": "midtown", "name": "Midtown", "borough": "Manhattan", "tags": ["entertainment", "shopping", "museums"], "blurb": "Broadway theaters, big museums and landmark shopping."},
+    {"id": "upper-west-side", "name": "Upper West Side", "borough": "Manhattan", "tags": ["museums", "nature", "cafes"], "blurb": "Central Park's west side, Riverside Park and big museums."},
+    {"id": "upper-east-side", "name": "Upper East Side", "borough": "Manhattan", "tags": ["museums", "nature", "cafes"], "blurb": "Museum Mile along Central Park."},
+    {"id": "harlem", "name": "Harlem", "borough": "Manhattan", "tags": ["food", "entertainment", "nightlife"], "blurb": "Soul food, jazz clubs and historic theaters."},
+    {"id": "dumbo", "name": "DUMBO", "borough": "Brooklyn", "tags": ["nature", "cafes", "shopping"], "blurb": "Waterfront parks under the Manhattan and Brooklyn Bridges."},
+    {"id": "williamsburg", "name": "Williamsburg", "borough": "Brooklyn", "tags": ["food", "nightlife", "shopping", "cafes"], "blurb": "Vintage shops, rooftop bars and a busy food scene."},
+    {"id": "park-slope", "name": "Park Slope", "borough": "Brooklyn", "tags": ["nature", "cafes", "food"], "blurb": "Brownstones next to Prospect Park."},
+    {"id": "bushwick", "name": "Bushwick", "borough": "Brooklyn", "tags": ["nightlife", "entertainment", "food"], "blurb": "Street murals, music venues and late nights."},
+    {"id": "coney-island", "name": "Coney Island", "borough": "Brooklyn", "tags": ["entertainment", "nature", "food"], "blurb": "The boardwalk, the beach and amusement rides."},
+    {"id": "astoria", "name": "Astoria", "borough": "Queens", "tags": ["food", "cafes", "museums"], "blurb": "Greek tavernas, beer gardens and a film museum."},
+    {"id": "long-island-city", "name": "Long Island City", "borough": "Queens", "tags": ["museums", "nature", "food"], "blurb": "Contemporary art and waterfront skyline views."},
+    {"id": "flushing", "name": "Flushing", "borough": "Queens", "tags": ["food", "nature", "shopping"], "blurb": "Food halls and Flushing Meadows Corona Park."},
+    {"id": "arthur-avenue", "name": "Belmont (Arthur Avenue)", "borough": "Bronx", "tags": ["food", "nature", "shopping"], "blurb": "Italian markets near the Bronx Zoo and Botanical Garden."},
+    {"id": "st-george", "name": "St. George", "borough": "Staten Island", "tags": ["nature", "museums", "entertainment"], "blurb": "Waterfront parks and harbor views on Staten Island's north shore."}
+  ]
+}

@@ -1,0 +1,95 @@
+# Pipeline: lint -> test -> build -> deploy staging (auto on main) -> deploy prod (manual)
+#
+# Required CI/CD variables (Settings > CI/CD > Variables, masked + protected):
+#   GCP_PROJECT_ID   your project id
+#   GCP_SA_KEY       base64-encoded service account JSON key with roles:
+#                    Cloud Run Admin, Artifact Registry Writer, Cloud Build Editor,
+#                    Secret Manager Admin, Service Account User, Storage Admin (tf state)
+#   TF_STATE_BUCKET  e.g. <project-id>-tfstate
+
+stages: [lint, test, build, deploy]
+
+variables:
+  REGION: us-east1
+  REGISTRY: ${REGION}-docker.pkg.dev/${GCP_PROJECT_ID}/traveltogether
+  BACKEND_IMAGE: ${REGISTRY}/backend:${CI_COMMIT_SHORT_SHA}
+
+.python:
+  image: python:3.12-slim
+  before_script:
+    - cd backend
+    - pip install -q -r requirements-dev.txt
+
+.gcloud:
+  image: google/cloud-sdk:slim
+  before_script:
+    - echo "$GCP_SA_KEY" | base64 -d > /tmp/key.json
+    - gcloud auth activate-service-account --key-file=/tmp/key.json
+    - gcloud config set project "$GCP_PROJECT_ID"
+    - export GOOGLE_APPLICATION_CREDENTIALS=/tmp/key.json
+
+lint:
+  extends: .python
+  stage: lint
+  script:
+    - ruff check .
+    - ruff format --check . || echo "Run 'ruff format .' locally"  # make strict once the team has formatted
+
+terraform-validate:
+  stage: lint
+  image: hashicorp/terraform:1.9
+  script:
+    - cd infra
+    - terraform fmt -check
+    - terraform init -backend=false
+    - terraform validate
+
+test:
+  extends: .python
+  stage: test
+  script:
+    - pytest -q --junitxml=report.xml
+  artifacts:
+    when: always
+    reports:
+      junit: backend/report.xml
+
+build:
+  extends: .gcloud
+  stage: build
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+  script:
+    - gcloud builds submit backend --tag "$BACKEND_IMAGE" --region "$REGION"
+
+.deploy:
+  extends: .gcloud
+  stage: deploy
+  script:
+    - apt-get update -qq && apt-get install -y -qq wget unzip > /dev/null
+    - wget -q https://releases.hashicorp.com/terraform/1.9.5/terraform_1.9.5_linux_amd64.zip
+    - unzip -q terraform_1.9.5_linux_amd64.zip -d /usr/local/bin
+    - cd infra
+    - terraform init -backend-config="bucket=${TF_STATE_BUCKET}" -backend-config="prefix=traveltogether/${DEPLOY_ENV}"
+    - >
+      terraform apply -auto-approve
+      -var="project_id=${GCP_PROJECT_ID}" -var="region=${REGION}" -var="env=${DEPLOY_ENV}"
+      -var="backend_image=${BACKEND_IMAGE}"
+    - APP_URL=$(terraform output -raw app_url)
+    - curl -fsS "$APP_URL/healthz"   # smoke test: API is up
+    - curl -fsS "$APP_URL/" | grep -q "TravelTogether"   # smoke test: UI is served
+
+deploy-staging:
+  extends: .deploy
+  variables: { DEPLOY_ENV: staging }
+  environment: { name: staging }
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+
+deploy-prod:
+  extends: .deploy
+  variables: { DEPLOY_ENV: prod }
+  environment: { name: production }
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+      when: manual

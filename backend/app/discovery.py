@@ -1,0 +1,139 @@
+"""Destination and place discovery.
+
+1. rank_neighborhoods: curated NYC neighborhoods, each resolved on Google Maps,
+   with real subway/bus travel time from the trip's start location. Anything
+   over the group's max travel time is filtered out.
+2. discover_places: restaurants, cafes, parks, museums, bars and live events in
+   a neighborhood, filtered by the group's interests, cuisines and price level.
+"""
+from __future__ import annotations
+
+import asyncio
+import json
+import logging
+from collections import Counter
+from datetime import datetime, timedelta
+from pathlib import Path
+
+from .models import Candidate, Fact, Neighborhood, SubwayLine, TripRequest
+from .scoring import score_candidate, score_neighborhood
+from .tools import events, places, routes
+
+log = logging.getLogger(__name__)
+DATA = Path(__file__).parent / "data" / "neighborhoods.json"
+
+# interest -> (search text, candidate kind, typical visit length in hours, apply price filter?)
+INTEREST_QUERIES: dict[str, tuple[str, str, float, bool]] = {
+    "cafes": ("cafes", "cafe", 0.75, True),
+    "nature": ("parks and gardens", "activity", 1.5, False),
+    "museums": ("museums", "activity", 2.0, False),
+    "shopping": ("shops and markets", "activity", 1.25, False),
+    "entertainment": ("things to do", "activity", 2.0, False),
+    "nightlife": ("bars", "nightlife", 1.5, True),
+}
+MEAL_HOURS = 1.25
+
+
+def load_neighborhoods() -> list[Neighborhood]:
+    raw = json.loads(DATA.read_text())["neighborhoods"]
+    return [Neighborhood(**n) for n in raw]
+
+
+async def _locate(n: Neighborhood) -> Neighborhood:
+    res = await places.search(f"{n.name}, {n.borough}, New York, NY", limit=1)
+    if res:
+        loc = res[0].get("location", {})
+        n.lat, n.lng = loc.get("latitude"), loc.get("longitude")
+    return n
+
+
+async def _travel(n: Neighborhood, req: TripRequest) -> Neighborhood:
+    if n.lat is None:
+        return n
+    depart = datetime.combine(req.start_date, req.day_start)
+    leg = await routes.directions(req.start_location, (n.lat, n.lng), depart, "Start", n.name, f"hood.{n.id}")
+    if leg:
+        n.travel_min = leg.duration_min
+        seen: dict[str, SubwayLine] = {}
+        for s in leg.steps:
+            if s.line and s.line.name not in seen:
+                seen[s.line.name] = s.line
+        n.lines = list(seen.values())
+        n.facts = [
+            Fact(key=f"hood.{n.id}.travel_min", value=leg.duration_min, source="Google Routes (subway/bus/walk)"),
+            *leg.facts[1:],
+        ]
+    return n
+
+
+async def rank_neighborhoods(req: TripRequest, tally: dict[str, Counter]) -> list[Neighborhood]:
+    hoods = load_neighborhoods()
+    sem = asyncio.Semaphore(6)
+
+    async def prep(n: Neighborhood) -> Neighborhood:
+        async with sem:
+            try:
+                return await _travel(await _locate(n), req)
+            except Exception as e:  # one bad lookup shouldn't sink the list
+                log.warning("neighborhood %s failed: %s", n.id, e)
+                return n
+
+    hoods = await asyncio.gather(*(prep(n) for n in hoods))
+    reachable = [n for n in hoods if n.travel_min is not None and n.travel_min <= req.max_travel_min]
+    for n in reachable:
+        n.score = score_neighborhood(n, req, tally)
+    return sorted((n for n in reachable if n.score > -50), key=lambda n: n.score, reverse=True)
+
+
+async def discover_places(
+    req: TripRequest, hood: Neighborhood, tally: dict[str, Counter], saved_ids: set[str]
+) -> list[Candidate]:
+    if hood.lat is None:
+        hood = await _locate(hood)
+    where = f"in {hood.name}, {hood.borough}, New York"
+    jobs: list[tuple[str, str, set[str], float, bool]] = []
+
+    # Meals are always needed; cuisine picks shape the search
+    for cuisine in (req.cuisines[:3] or ["restaurants"]):
+        q = "restaurants" if cuisine == "restaurants" else f"{cuisine} restaurants"
+        jobs.append((f"{q} {where}", "food", {"food"}, MEAL_HOURS, True))
+    for interest in req.interests:
+        if interest in INTEREST_QUERIES:
+            text, kind, hours, price_filter = INTEREST_QUERIES[interest]
+            jobs.append((f"{text} {where}", kind, {interest}, hours, price_filter))
+
+    async def run(job):
+        text, kind, tags, hours, price_filter = job
+        found = await places.search(
+            text, hood.lat, hood.lng, radius_m=1500, max_price_level=req.max_price_level if price_filter else None
+        )
+        return [places.to_candidate(p, kind, set(tags), hood.id, hours) for p in found]
+
+    results = await asyncio.gather(*(run(j) for j in jobs), return_exceptions=True)
+    merged: dict[str, Candidate] = {}
+    for r in results:
+        if isinstance(r, Exception):
+            log.warning("place search failed: %s", r)
+            continue
+        for c in r:
+            if not places.in_nyc(c.lat, c.lng, c.address):
+                continue
+            if c.id in merged:
+                merged[c.id].tags |= c.tags
+            else:
+                merged[c.id] = c
+
+    # Live events in the area during the trip
+    if "entertainment" in req.interests or "nightlife" in req.interests:
+        end = req.start_date + timedelta(days=req.duration_days - 1)
+        try:
+            for e in await events.events_search(f"{hood.name}, {hood.borough}", req.start_date, end):
+                if (c := events.to_candidate(e, hood.id)) and c.id not in merged:
+                    merged[c.id] = c
+        except Exception as e:
+            log.warning("events unavailable: %s", e)
+
+    out = list(merged.values())
+    for c in out:
+        c.score = score_candidate(c, req, tally, saved_ids)
+    return sorted((c for c in out if c.score > -50), key=lambda c: c.score, reverse=True)

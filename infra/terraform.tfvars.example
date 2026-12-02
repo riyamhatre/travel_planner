@@ -1,0 +1,4 @@
+project_id     = "your-gcp-project-id"
+region         = "us-east1"
+env            = "staging"
+backend_image  = "us-east1-docker.pkg.dev/your-gcp-project-id/traveltogether/backend:latest"
