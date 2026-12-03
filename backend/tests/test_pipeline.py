@@ -36,7 +36,7 @@ def place(id, kind, hood, cost, tags):
 
 @pytest.fixture
 def fakes(monkeypatch):
-    async def discover(req, hood, tally, saved_ids):
+    async def discover(req, hood, tally, saved_ids, cuisines=None):
         return [place(f"{hood.id}-museum", "activity", hood.id, 20, ["museums"]),
                 place(f"{hood.id}-park", "activity", hood.id, 0, ["nature"]),
                 place(f"{hood.id}-lunch", "food", hood.id, 15, ["food"]),

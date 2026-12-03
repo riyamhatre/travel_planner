@@ -382,7 +382,7 @@ function placeCardHTML(c) {
     <div class="meta">
       ${c.rating ? `<div>Rating <strong>${esc(f("rating")?.value || c.rating)}</strong></div>` : ""}
       ${c.kind === "event" && c.fixed_start ? `<div>Starts <strong>${esc(fmtDateTime(c.fixed_start))}</strong></div>` : ""}
-      <div>Cost <strong>${!cost ? "not listed" : Number(cost.value) === 0 ? "Free" : money(cost.value)}</strong>${cost ? ` <span class="src">${esc(cost.source)}</span>` : ""}</div>
+      <div>Cost <strong>${!cost ? "not listed" : costLabel(c)}</strong>${cost ? ` <span class="src">${cost.url ? `<a href="${esc(cost.url)}" target="_blank" rel="noopener">${esc(cost.source)}</a>` : esc(cost.source)}</span>` : ""}</div>
       ${today ? `<div class="src">${esc(today)}</div>` : ""}
       ${c.address ? `<div class="src">${esc(c.address)}</div>` : ""}
       ${c.ticket_url ? `<div><a href="${esc(c.ticket_url)}" target="_blank" rel="noopener">Tickets and details</a></div>` : ""}
@@ -475,10 +475,30 @@ function addFiles(list) {
     li.innerHTML = `<img alt="${esc(f.name)}" src="${URL.createObjectURL(f)}">`;
     $("#thumbs").appendChild(li);
   });
+  updateImportBtn();
+}
+
+/* What "Find the places" will read, e.g. "1 link, caption, 2 screenshots" */
+function pendingImport() {
+  const text = $("#importText").value.trim();
+  const links = (text.match(/https?:\/\/\S+/g) || []).length;
+  const caption = text.replace(/https?:\/\/\S+/g, "").trim().length > 0;
+  const n = state.files.length;
+  return [links && `${links} link${links > 1 ? "s" : ""}`, caption && "caption", n && `${n} screenshot${n > 1 ? "s" : ""}`]
+    .filter(Boolean).join(", ");
+}
+
+function updateImportBtn() {
+  const what = pendingImport();
+  const btn = $("#importBtn");
+  if (btn.textContent === "Reading…") return;
+  btn.disabled = !what;
+  btn.textContent = what ? `Find the places (${what})` : "Find the places";
+  $("#importHint").textContent = what ? "" : "Add a link, caption or screenshot first.";
 }
 
 async function onImport(e) {
-  e.preventDefault();
+  e?.preventDefault();
   const text = $("#importText").value.trim();
   if (!text && !state.files.length) return;
   const btn = $("#importBtn");
@@ -502,8 +522,8 @@ async function onImport(e) {
   } catch (err) {
     $("#importResults").innerHTML = `<li><span class="no">Import failed:</span> ${esc(err.message)}</li>`;
   } finally {
-    btn.disabled = false;
     btn.textContent = "Find the places";
+    updateImportBtn();
   }
 }
 
@@ -515,6 +535,10 @@ async function buildItinerary() {
   const status = $("#buildStatus");
   btn.disabled = true;
   btn.textContent = "Building…";
+  if (pendingImport()) {  // links/screenshots added but "Find the places" never pressed
+    setStatus(status, "Adding the places from your social posts first…");
+    await onImport();
+  }
   setStatus(status, "Checking opening hours, subway routes and your budget. This can take 30 seconds.");
   try {
     state.itinerary = await api(`/trips/${state.tripId}/itinerary`, { method: "POST" });
@@ -539,6 +563,8 @@ const fmtDateTime = (iso) => `${fmtDate(iso.slice(0, 10))}, ${hhmm(iso.replace("
 
 function costLabel(c) {
   if (!c.price_known) return "Price n/a";
+  if (c.price_basis === "typical") return `~${money(c.cost_per_person_usd)} (assumed)`;
+  if (c.price_basis === "web_estimate") return c.cost_per_person_usd ? `~${money(c.cost_per_person_usd)} est.` : "Free (est.)";
   return c.cost_per_person_usd ? money(c.cost_per_person_usd) : "Free";
 }
 
@@ -547,7 +573,9 @@ function rideHTML(leg) {
   const steps = leg.steps.map((s) => s.mode === "WALK"
     ? `<li class="walk">Walk ${s.minutes} min</li>`
     : `<li>${bullet(s.line)} ${esc(s.from_stop || "")} to ${esc(s.to_stop || "")}${s.stops ? `, ${s.stops} stop${s.stops > 1 ? "s" : ""}` : ""}${s.headsign ? ` toward ${esc(s.headsign)}` : ""}</li>`).join("");
-  const fare = leg.fare_usd == null ? "fare n/a" : leg.fare_usd === 0 ? "free" : money(leg.fare_usd);
+  const why = (leg.facts || []).find((f) => f.key.endsWith("fare_usd"))?.source || "";
+  const free = /free transfer/.test(why) ? "free transfer" : /weekly cap/.test(why) ? "free (weekly cap)" : "free";
+  const fare = leg.fare_usd == null ? "fare n/a" : leg.fare_usd === 0 ? free : money(leg.fare_usd);
   return `<div class="ride"><ul>${steps}<li class="total">${leg.duration_min} min, ${fare}</li></ul></div>`;
 }
 
@@ -631,18 +659,24 @@ function renderDay(day) {
 
 function renderReceipt(it) {
   const c = it.costs;
-  const unpriced = it.days.flatMap((d) => d.stops).filter((s) => !s.candidate.price_known).length;
+  const stops = it.days.flatMap((d) => d.stops).map((s) => s.candidate);
+  const bucket = (k) => (k === "food" || k === "cafe" ? "food" : k === "event" ? "events" : "activities");
+  const has = (b, test) => stops.some((s) => bucket(s.kind) === b && test(s));
+  const note = (b) => [has(b, (s) => !s.price_known) && "some n/a", has(b, (s) => s.price_basis === "typical") && "incl. assumed"]
+    .filter(Boolean).join(", ");
   const fareUnknown = it.days.flatMap((d) => [...d.stops.map((s) => s.leg_in), d.leg_home]).some((l) => l && l.fare_usd == null);
   $("#receiptMeta").textContent = `${it.days.length} day${it.days.length > 1 ? "s" : ""}`;
   $("#receiptItems").innerHTML = [
-    ["Subway and bus", c.transit, fareUnknown],
-    ["Food and cafes", c.food],
-    ["Activities", c.activities],
-    ["Events", c.events, unpriced > 0],
-  ].map(([label, v, partial]) => `<li><span>${label}${partial ? " (some n/a)" : ""}</span><span>${money(v)}</span></li>`).join("");
+    ["Subway and bus", c.transit, fareUnknown ? "some n/a" : ""],
+    ["Food and cafes", c.food, note("food")],
+    ["Activities", c.activities, note("activities")],
+    ["Events", c.events, note("events")],
+  ].map(([label, v, n]) => `<li><span>${label}${n ? ` (${n})` : ""}</span><span>${money(v)}</span></li>`).join("");
   $("#receiptTotal").textContent = money(it.total_cost_per_person_usd);
   const cap = it.budget_per_person_usd;
-  $("#receiptCap").textContent = `${money(cap - it.total_cost_per_person_usd)} left of the $${cap} group budget`;
+  const assumedNote = stops.some((s) => s.price_basis === "typical")
+    ? ". Includes assumed ticket prices, so not guaranteed: see notes" : "";
+  $("#receiptCap").textContent = `${money(cap - it.total_cost_per_person_usd)} left of the $${cap} group budget${assumedNote}`;
   const over = it.total_cost_per_person_usd > cap;
   const stamp = $("#stamp");
   stamp.textContent = over ? "Over budget" : "Fits budget";
@@ -779,6 +813,7 @@ async function demoApi(path, opts = {}) {
   $("#tabPlaces").addEventListener("click", showPlaces);
   $("#hoodPick").addEventListener("change", showPlaces);
   $("#importForm").addEventListener("submit", onImport);
+  $("#importText").addEventListener("input", updateImportBtn);
   $("#buildBtn").addEventListener("click", buildItinerary);
   const dz = $("#dropzone");
   ["dragenter", "dragover"].forEach((ev) => dz.addEventListener(ev, (e) => { e.preventDefault(); dz.classList.add("over"); }));

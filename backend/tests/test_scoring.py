@@ -71,3 +71,25 @@ def test_social_save_and_cuisine_boost():
 def test_member_fit():
     fit = member_fit([cand(tags=("museums",)), cand(id="p2", tags=("nature",))], req())
     assert fit == {"Riya": 0.5, "Sam": 0.5}
+
+
+# ---- cuisine from Google type, not just the name ------------------------------ #
+def test_cuisine_of_google_types():
+    from app.tools.places import cuisine_of
+
+    assert cuisine_of(["pizza_restaurant", "restaurant"], "pizza_restaurant") == "pizza"
+    assert cuisine_of(["ramen_restaurant", "restaurant"]) == "japanese"
+    assert cuisine_of(["restaurant", "food"], "restaurant", "Nan Xiang Soup Dumplings") is None
+    assert cuisine_of(["restaurant"], None, "Joe's Pizza") == "pizza"  # name as last resort
+    assert cuisine_of(["fast_food_restaurant", "chinese_restaurant"]) == "chinese"  # skips generic types
+
+
+def test_cuisine_bonus_uses_type_not_just_name():
+    from app.models import Candidate, Interest, Member, TripRequest
+    from app.scoring import score_candidate
+
+    r = TripRequest(start_location="Columbia", start_date="2026-12-05",
+                    members=[Member(name="A", budget_cap_usd=50, interests=[Interest.food], cuisines=["chinese", "pizza"])])
+    nan_xiang = Candidate(id="n", name="Nan Xiang", kind="food", tags={"food"}, cuisine="chinese")
+    joes = Candidate(id="j", name="Joe's Pizza", kind="food", tags={"food"}, cuisine="pizza")
+    assert score_candidate(nan_xiang, r, {}, set()) == score_candidate(joes, r, {}, set())

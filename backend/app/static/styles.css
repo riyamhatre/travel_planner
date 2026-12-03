@@ -162,6 +162,16 @@ legend { font-weight: 900; font-size: var(--step-1); margin-bottom: 0.5rem; padd
   font-size: var(--step-1); font-weight: 900; box-shadow: 0 6px 0 var(--gold-soft); transition: transform 0.08s, box-shadow 0.08s;
 }
 .btn-primary:active { transform: translateY(4px); box-shadow: 0 2px 0 var(--gold-soft); }
+.btn-action {
+  background: var(--gold); color: var(--ink); border: 0; border-radius: var(--radius-m); width: 100%;
+  padding: 0.75rem 1rem; font-weight: 800; box-shadow: 0 4px 0 var(--gold-soft); transition: transform 0.08s, box-shadow 0.08s;
+}
+.btn-action:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 1px 0 var(--gold-soft); }
+.btn-action:disabled { background: #e4e6e0; color: var(--muted); box-shadow: none; cursor: not-allowed; }
+.import-steps { margin: 0 0 0.75rem; padding-left: 1.25rem; color: var(--muted); font-size: var(--step--1); }
+.import-steps li { margin: 0.15rem 0; }
+.import-hint { margin: 0.4rem 0 0; color: var(--muted); font-size: var(--step--1); text-align: center; }
+.import-hint:empty { display: none; }
 .btn-ghost {
   background: none; border: 1.5px dashed #b9beb5; color: var(--ink); border-radius: var(--radius-m);
   padding: 0.65rem 1rem; width: 100%; font-weight: 700;

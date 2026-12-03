@@ -9,15 +9,9 @@ from pydantic import BaseModel
 
 from .. import llm, prompts
 from ..models import Candidate
-from ..tools import places
+from ..tools import places, prices
 from .text import ExtractedPlace
 
-# Google place types -> our candidate kinds
-_KIND = [
-    ({"restaurant", "food", "meal_takeaway", "bakery"}, "food"),
-    ({"cafe", "coffee_shop"}, "cafe"),
-    ({"bar", "night_club"}, "nightlife"),
-]
 _TAGS = {
     "food": {"food"},
     "cafe": {"cafes"},
@@ -45,13 +39,24 @@ async def extract_from_images(images: list[bytes], extra_text: str = "") -> list
     return [ExtractedPlace(**p, source="Screenshot") for p in data.get("places", [])]
 
 
-def _kind_and_tags(types: list[str]) -> tuple[str, set[str]]:
-    kind = "activity"
-    for keys, k in _KIND:
-        if keys & set(types):
-            kind = k
-            break
-    tags: set[str] = set()
+def _kind_of(t: str) -> str | None:
+    if t in {"cafe", "coffee_shop", "tea_house"} or t.endswith("_cafe"):
+        return "cafe"
+    if t in {"bar", "night_club", "pub"} or t.endswith(("_bar", "_pub")):
+        return "nightlife"
+    if t in {"restaurant", "food", "meal_takeaway", "bakery"} or t.endswith("_restaurant"):
+        return "food"
+    return None
+
+
+def _kind_and_tags(types: list[str], primary: str | None = None) -> tuple[str, set[str]]:
+    # Google's primary type is the place's main category (Dead Rabbit: a bar, even
+    # though it also lists "restaurant"). Without it, check cafe before food: cafes
+    # almost always also carry the "food" type.
+    kind = (primary and _kind_of(primary)) or next(
+        (k for k in ("cafe", "food", "nightlife") if any(_kind_of(t) == k for t in types)), "activity"
+    )
+    tags: set[str] = set(_TAGS.get(kind, set()))
     for t in types:
         tags |= _TAGS.get(t, set())
     return kind, tags or {"entertainment"}
@@ -68,8 +73,9 @@ async def verify_all(extracted: list[ExtractedPlace]) -> list[VerifiedPlace]:
         if match["id"] in seen:
             continue
         seen.add(match["id"])
-        kind, tags = _kind_and_tags(match.get("types", []))
+        kind, tags = _kind_and_tags(match.get("types", []), match.get("primaryType"))
         c = places.to_candidate(match, kind, tags, neighborhood_id=None, duration_h=1.25 if kind == "food" else 1.5)
         c.description = c.description or f"Saved from {e.source.lower()}"
         out.append(VerifiedPlace(extracted=e, verified=True, candidate=c))
+    await prices.fill_missing_prices([v.candidate for v in out if v.candidate])
     return out

@@ -108,3 +108,113 @@ def test_unknown_fare_does_not_block_planning():
     pool = [cand("a", "activity", minutes_away=20), cand("f", "food", minutes_away=20)]
     days, costs, _ = run(req(), pool, fare=None)
     assert days[0].stops
+
+
+# ---- imported must-dos and no repeats ---------------------------------------- #
+from app.itinerary import same_place  # noqa: E402
+
+
+def test_same_place_matches_branches_not_generic_words():
+    assert same_place("Champion Pizza", "Champion Pizza Ditmars")
+    assert same_place("Joe's Pizza", "Joe's Pizza - Broadway")
+    assert same_place("The Dead Rabbit", "Dead Rabbit")
+    assert same_place("Holiday Themed Open Mic", "Holiday Themed Open Mic")  # repeat event
+    assert not same_place("Joe's Pizza", "Prince Street Pizza")
+    assert not same_place("Pizza", "Pizza Hut")  # a bare common word is not a brand
+    assert not same_place("Nan Xiang", "Xi'an Famous Foods")
+
+
+def test_imported_place_beats_closer_and_better_scored():
+    near = cand("Near Pizza", "food", minutes_away=12, score=5)
+    saved = cand("Joes Pizza", "food", minutes_away=35, hood=None, score=1, required=True)
+    days, _, _ = run(req(max_travel_min=40), [near, saved])
+    food = [s.candidate.name for d in days for s in d.stops if s.candidate.kind == "food"]
+    assert food[0] == "Joes Pizza"  # first meal slot goes to the saved place
+
+
+def test_imported_place_still_respects_travel_limit():
+    saved = cand("Far Pizza", "food", minutes_away=60, hood=None, required=True)
+    days, _, notes = run(req(max_travel_min=40), [saved, cand("Near Pizza", "food")])
+    names = [s.candidate.name for d in days for s in d.stops]
+    assert "Far Pizza" not in names and any("Far Pizza" in n for n in notes)
+
+
+def test_no_chain_branch_twice():
+    pool = [cand("Champion Pizza Ditmars", "food", score=5), cand("Champion Pizza", "food", score=4),
+            cand("Other Diner", "food", score=1)]
+    days, _, _ = run(req(), pool)
+    names = [s.candidate.name for d in days for s in d.stops]
+    assert sum(n.startswith("Champion Pizza") for n in names) == 1
+
+
+def test_repeat_event_not_scheduled_twice():
+    ev = lambda id, day, h: cand(id, "event", cost=0, fixed_start=datetime.combine(day, time(h)), hours=1.0, price_known=False)  # noqa: E731
+    first = ev("ev1", SAT, 13)
+    first.name = "Flip Circus"
+    second = ev("ev2", SAT + timedelta(days=1), 13)
+    second.name = "Flip Circus"
+    days, _, _ = run(req(duration_days=2), [first, second, cand("f1", "food"), cand("f2", "food")])
+    assert sum(s.candidate.name == "Flip Circus" for d in days for s in d.stops) == 1
+
+
+# ---- cuisine variety ----------------------------------------------------------- #
+def _meals(days):
+    return [[s.candidate.name for s in d.stops if s.candidate.kind == "food"] for d in days]
+
+
+def _food_pool():
+    return [cand("Pizza A", "food", score=5, cuisine="pizza"), cand("Pizza B", "food", score=4.5, cuisine="pizza"),
+            cand("Pizza C", "food", score=4, cuisine="pizza"), cand("Pizza D", "food", score=3.5, cuisine="pizza"),
+            cand("Thai A", "food", score=1, cuisine="thai"), cand("Thai B", "food", score=0.9, cuisine="thai"),
+            cand("Taco A", "food", score=0.8, cuisine="mexican"), cand("Taco B", "food", score=0.7, cuisine="mexican")]
+
+
+def _member(cuisines):
+    return [Member(name="Riya", budget_cap_usd=200, interests=[Interest.food], cuisines=cuisines)]
+
+
+def test_no_same_cuisine_twice_in_one_day():
+    days, _, _ = run(req(members=_member(["pizza", "thai", "mexican"])), _food_pool())
+    meals = _meals(days)[0]
+    assert len(meals) >= 2
+    assert sum(n.startswith("Pizza") for n in meals) == 1
+
+
+def test_same_cuisine_ok_on_different_days():
+    days, _, _ = run(req(duration_days=2, members=_member(["pizza", "thai", "mexican"])), _food_pool())
+    per_day = [sum(n.startswith("Pizza") for n in d) for d in _meals(days)]
+    assert per_day == [1, 1]  # pizza each day, never twice in a day
+
+
+def test_single_cuisine_pick_allows_repeats():
+    days, _, _ = run(req(members=_member(["pizza"])), _food_pool())
+    assert sum(n.startswith("Pizza") for n in _meals(days)[0]) >= 2
+
+
+# ---- search only as many cuisines as there are meals --------------------------- #
+from app.itinerary import cuisine_plan, meals_per_day  # noqa: E402
+
+FIVE = ["pizza", "chinese", "thai", "mexican", "indian"]
+
+
+def test_meals_per_day_follows_the_day_window():
+    assert meals_per_day(req()) == 2  # 10:00-21:00: lunch + dinner
+    assert meals_per_day(req(day_start=time(14, 0))) == 1  # starts after lunch
+
+
+def test_one_day_searches_only_two_cuisines():
+    assert cuisine_plan(req(members=_member(FIVE)), 1) == [["pizza", "chinese"]]
+
+
+def test_multi_day_rotates_through_all_picks():
+    assert cuisine_plan(req(duration_days=3, members=_member(FIVE)), 3) == [
+        ["pizza", "chinese"], ["thai", "mexican"], ["indian", "pizza"]]
+
+
+def test_same_neighborhood_two_days_gets_four_meals_worth():
+    assert cuisine_plan(req(duration_days=2, members=_member(FIVE)), 1) == [["pizza", "chinese", "thai", "mexican"]]
+
+
+def test_fewer_picks_than_meals_and_no_picks():
+    assert cuisine_plan(req(members=_member(["thai"])), 1) == [["thai"]]
+    assert cuisine_plan(req(members=_member([])), 2) == [[], []]  # -> generic "restaurants" search

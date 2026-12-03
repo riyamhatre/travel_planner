@@ -57,7 +57,9 @@ def score_candidate(c: Candidate, req: TripRequest, tally: dict[str, Counter], s
     for m in req.members:
         wanted = {i.value for i in m.interests}
         score += len(c.tags & wanted) / max(len(req.members), 1)
-        if c.kind == "food" and any(cu.lower() in c.name.lower() or cu.lower() in (c.description or "").lower() for cu in m.cuisines):
+        # cuisine from Google's place type, so "Nan Xiang" counts as chinese even though
+        # its name doesn't say so (name matching alone favored places like "X Pizza")
+        if c.kind == "food" and any(cu.lower() == c.cuisine or cu.lower() in c.name.lower() for cu in m.cuisines):
             score += 0.5 / len(req.members)
     if c.rating:
         score += (c.rating - 4.0) * 0.5  # small nudge toward well-rated places

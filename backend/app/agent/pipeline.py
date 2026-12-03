@@ -16,7 +16,7 @@ from datetime import timedelta
 
 from .. import llm, prompts
 from ..discovery import discover_places
-from ..itinerary import schedule
+from ..itinerary import cuisine_plan, schedule
 from ..models import Candidate, Fact, Itinerary, Neighborhood, TripRequest
 from ..scoring import member_fit, score_candidate, vote_score
 from ..tools import routes, weather
@@ -70,12 +70,13 @@ async def build_itinerary(
     saved_ids = {c.id for c in saved}
 
     pool: dict[str, Candidate] = {}
-    for h in hoods:
-        for c in await discover_places(req, h, tally, saved_ids):
+    for h, cuisines in zip(hoods, cuisine_plan(req, len(hoods)), strict=True):
+        for c in await discover_places(req, h, tally, saved_ids, cuisines):
             pool.setdefault(c.id, c)
-    for c in saved:  # social saves can be anywhere in NYC
+    for c in saved:  # social saves can be anywhere in NYC, and are must-dos
         c.score = score_candidate(c, req, tally, saved_ids)
-        pool.setdefault(c.id, c)
+        c.required = True
+        pool[c.id] = c  # replaces a discovered copy of the same place
 
     fare_info = routes.subway_fare()
     fare = fare_info["usd"] if fare_info else None
@@ -84,7 +85,8 @@ async def build_itinerary(
         return await routes.directions(origin, dest, depart, from_name, to_name, key)
 
     days, costs, notes = await schedule(
-        req, [(h.id, h.name) for h in hoods], sorted(pool.values(), key=lambda c: -c.score), travel, fare
+        req, [(h.id, h.name) for h in hoods], sorted(pool.values(), key=lambda c: -c.score), travel, fare,
+        fare_rules=fare_info,
     )
 
     selected = [s.candidate for d in days for s in d.stops]
@@ -99,7 +101,22 @@ async def build_itinerary(
     warnings = list(notes)
     if fare is None and any(s.leg_in and s.leg_in.fare_usd is None for d in days for s in d.stops):
         warnings.append("Subway fare not set: rides aren't in the total yet. Add it to app/data/fares.json.")
-    unpriced = [s.candidate.name for d in days for s in d.stops if not s.candidate.price_known]
+    stops = [s.candidate for d in days for s in d.stops]
+    planned = {c.id for c in stops}
+    missed = [c.name for c in saved if c.id not in planned]
+    if missed:
+        warnings.append(
+            "Couldn't fit these saved places (closed at the time, too far for your travel limit, over budget, "
+            "or no free slot of that kind): " + ", ".join(missed[:4]) + "."
+        )
+    assumed = [c for c in stops if c.price_known and c.price_basis == "typical"]
+    if assumed:
+        warnings.append(
+            "Ticket price not found for "
+            + ", ".join(f"{c.name} (assumed ${c.cost_per_person_usd:.0f})" for c in assumed[:4])
+            + ". We added a typical NYC admission to the total, but the actual price may differ."
+        )
+    unpriced = [c.name for c in stops if not c.price_known]
     if unpriced:
         warnings.append("Price not available, not in the total: " + ", ".join(unpriced[:4]) + ".")
     try:

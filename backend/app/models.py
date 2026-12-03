@@ -114,6 +114,12 @@ class Candidate(BaseModel):
     address: str | None = None
     cost_per_person_usd: float = Field(0, ge=0)
     price_known: bool = True  # False -> cost not counted, flagged in the UI
+    # Where the price came from: "listed" (Google / event data), "web_estimate" (sourced web
+    # search, shown "est."), or "typical" (nothing found anywhere: a typical NYC price is
+    # ASSUMED so the budget isn't understated; shown "assumed" with a warning).
+    price_basis: Literal["listed", "web_estimate", "typical"] = "listed"
+    typical_cost_usd: float | None = None  # fallback for paid attractions with no price found
+    cuisine: str | None = None  # restaurants: "pizza", "thai"... from Google's place type
     duration_hours: float = Field(1.5, ge=0)
     open_periods: list[dict] = Field(default_factory=list)  # Google regularOpeningHours.periods
     fixed_start: datetime | None = None  # events happen at a set time

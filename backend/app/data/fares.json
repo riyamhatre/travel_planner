@@ -1,9 +1,15 @@
 {
-  "_README": "Official NYC subway/local bus fare per ride, copied by hand from MTA's website. Google Routes usually doesn't return a fare, so this is the source. Leave usd null until you've looked it up: the app then shows the fare as n/a instead of guessing.",
-  "_checked": "YYYY-MM-DD",
+  "_README": "Official NYC subway/local bus fare rules, copied by hand from MTA's website. Google Routes usually doesn't return a fare, so this is the source. If usd is null the app shows fares as n/a instead of guessing. Re-check when MTA changes fares.",
+  "_checked": "2026-12-02",
   "subway_bus": {
     "agency": "MTA New York City Transit",
-    "usd": null,
-    "source_url": "https://new.mta.info/fares"
+    "usd": 3.0,
+    "source_url": "https://www.mta.info/fares",
+    "free_transfer_window_min": 120,
+    "_transfer_note": "One free transfer within 2 hours of paying: subway->bus, bus->subway or bus->bus. Re-entering the subway is a new fare.",
+    "transfer_source_url": "https://www.mta.info/fares-tolls/subway-bus",
+    "weekly_cap_usd": 35.0,
+    "cap_days": 7,
+    "cap_source_url": "https://www.mta.info/fares-tolls/subway-bus/tap-and-ride"
   }
 }

@@ -74,7 +74,16 @@ def subway_fare() -> dict | None:
         return None
     if entry.get("usd") is None:
         return None
-    return {"usd": float(entry["usd"]), "agency": entry.get("agency"), "url": entry.get("source_url")}
+    return {
+        "usd": float(entry["usd"]),
+        "agency": entry.get("agency"),
+        "url": entry.get("source_url"),
+        "transfer_min": entry.get("free_transfer_window_min"),
+        "transfer_url": entry.get("transfer_source_url"),
+        "cap_usd": entry.get("weekly_cap_usd"),
+        "cap_days": entry.get("cap_days", 7),
+        "cap_url": entry.get("cap_source_url"),
+    }
 
 
 def _minutes(duration: str | None) -> int:
@@ -131,8 +140,8 @@ def parse_leg(route: dict, from_name: str, to_name: str, key: str) -> Leg | None
         fare = round(int(g.get("units", 0)) + g.get("nanos", 0) / 1e9, 2)
         facts.append(Fact(key=f"{key}.fare_usd", value=fare, source=src))
     elif f := subway_fare():
-        # One fare per trip; MTA transfers between subway/bus within 2 hours are free,
-        # so charging one fare per leg is a safe (never low) estimate.
+        # One full fare per leg while planning (never too low). Once the day is planned,
+        # app/fares.py re-charges every ride with MTA's free-transfer and weekly-cap rules.
         fare = f["usd"]
         facts.append(Fact(key=f"{key}.fare_usd", value=fare, source=f"{f['agency']} fare table", url=f["url"]))
     else:

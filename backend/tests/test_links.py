@@ -41,3 +41,52 @@ def test_nyc_bounds():
     assert not in_nyc(40.7440, -74.0324)  # Hoboken
     assert in_nyc(40.7127, -74.0134, "200 Liberty St, New York, NY 10281, USA")
     assert not in_nyc(40.6000, -74.2000, "Carteret, NJ 07008, USA")
+
+
+# ---- imported place -> kind (which itinerary slot it can fill) ---------------- #
+from app.intake.screenshot import _kind_and_tags  # noqa: E402
+
+
+def test_primary_type_wins_bar_that_serves_food():
+    types = ["bar", "cocktail_bar", "irish_pub", "restaurant", "food", "point_of_interest"]
+    kind, tags = _kind_and_tags(types, "irish_pub")
+    assert kind == "nightlife" and "nightlife" in tags
+
+
+def test_coffee_shop_is_cafe_not_food():
+    assert _kind_and_tags(["coffee_shop", "cafe", "food", "store"])[0] == "cafe"
+    assert _kind_and_tags(["coffee_shop", "cafe", "food"], "coffee_shop")[0] == "cafe"
+
+
+def test_restaurant_kinds():
+    assert _kind_and_tags(["ramen_restaurant", "restaurant", "food"], "ramen_restaurant")[0] == "food"
+    assert _kind_and_tags(["museum", "point_of_interest"], "museum") == ("activity", {"museums"})
+
+
+# ---- TikTok page parsing ------------------------------------------------------ #
+import json as _json  # noqa: E402
+
+from app.intake.links import parse_tiktok_page  # noqa: E402
+
+
+def _page(item):
+    data = {"__DEFAULT_SCOPE__": {"webapp.video-detail": {"itemInfo": {"itemStruct": item}}}}
+    return f'<html><script id="__UNIVERSAL_DATA_FOR_REHYDRATION__" type="application/json">{_json.dumps(data)}</script></html>'
+
+
+def test_tiktok_caption_and_tagged_location():
+    html = _page({"desc": "Joe's Pizza in Ridgewood 🍕 #joespizza",
+                  "poi": {"name": "Joe's Pizza Ridgewood", "address": "66-53 Forest Ave, Ridgewood, NY 11385"}})
+    assert parse_tiktok_page(html) == (
+        "Joe's Pizza in Ridgewood 🍕 #joespizza\nTagged location: Joe's Pizza Ridgewood, 66-53 Forest Ave, Ridgewood, NY 11385"
+    )
+
+
+def test_tiktok_caption_without_location():
+    assert parse_tiktok_page(_page({"desc": "best bagels in nyc"})) == "best bagels in nyc"
+
+
+def test_tiktok_blocked_or_changed_page_gives_empty():
+    assert parse_tiktok_page("<html>captcha</html>") == ""
+    assert parse_tiktok_page('<script id="__UNIVERSAL_DATA_FOR_REHYDRATION__">{not json</script>') == ""
+    assert parse_tiktok_page(_page({})) == ""

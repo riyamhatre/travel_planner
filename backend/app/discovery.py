@@ -17,7 +17,7 @@ from pathlib import Path
 
 from .models import Candidate, Fact, Neighborhood, SubwayLine, TripRequest
 from .scoring import score_candidate, score_neighborhood
-from .tools import events, places, routes
+from .tools import events, places, prices, routes
 
 log = logging.getLogger(__name__)
 DATA = Path(__file__).parent / "data" / "neighborhoods.json"
@@ -86,28 +86,34 @@ async def rank_neighborhoods(req: TripRequest, tally: dict[str, Counter]) -> lis
 
 
 async def discover_places(
-    req: TripRequest, hood: Neighborhood, tally: dict[str, Counter], saved_ids: set[str]
+    req: TripRequest, hood: Neighborhood, tally: dict[str, Counter], saved_ids: set[str],
+    cuisines: list[str] | None = None,  # which cuisines to search here (default: first 3 picks)
 ) -> list[Candidate]:
     if hood.lat is None:
         hood = await _locate(hood)
     where = f"in {hood.name}, {hood.borough}, New York"
-    jobs: list[tuple[str, str, set[str], float, bool]] = []
+    jobs: list[tuple[str, str, set[str], float, bool, str | None]] = []
 
     # Meals are always needed; cuisine picks shape the search
-    for cuisine in (req.cuisines[:3] or ["restaurants"]):
+    picks = req.cuisines[:3] if cuisines is None else cuisines
+    for cuisine in (picks or ["restaurants"]):
         q = "restaurants" if cuisine == "restaurants" else f"{cuisine} restaurants"
-        jobs.append((f"{q} {where}", "food", {"food"}, MEAL_HOURS, True))
+        jobs.append((f"{q} {where}", "food", {"food"}, MEAL_HOURS, True, None if cuisine == "restaurants" else cuisine))
     for interest in req.interests:
         if interest in INTEREST_QUERIES:
             text, kind, hours, price_filter = INTEREST_QUERIES[interest]
-            jobs.append((f"{text} {where}", kind, {interest}, hours, price_filter))
+            jobs.append((f"{text} {where}", kind, {interest}, hours, price_filter, None))
 
     async def run(job):
-        text, kind, tags, hours, price_filter = job
+        text, kind, tags, hours, price_filter, cuisine = job
         found = await places.search(
             text, hood.lat, hood.lng, radius_m=1500, max_price_level=req.max_price_level if price_filter else None
         )
-        return [places.to_candidate(p, kind, set(tags), hood.id, hours) for p in found]
+        out = [places.to_candidate(p, kind, set(tags), hood.id, hours) for p in found]
+        for c in out:  # Google gave no cuisine type: trust the search that found it
+            if kind == "food" and not c.cuisine and cuisine:
+                c.cuisine = cuisine
+        return out
 
     results = await asyncio.gather(*(run(j) for j in jobs), return_exceptions=True)
     merged: dict[str, Candidate] = {}
@@ -136,4 +142,6 @@ async def discover_places(
     out = list(merged.values())
     for c in out:
         c.score = score_candidate(c, req, tally, saved_ids)
+    # Google has no price for many museums/attractions: look up the top few on the web
+    await prices.fill_missing_prices(out)
     return sorted((c for c in out if c.score > -50), key=lambda c: c.score, reverse=True)

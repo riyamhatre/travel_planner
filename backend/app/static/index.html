@@ -141,7 +141,10 @@
 
       <section class="panel" aria-labelledby="importTitle">
         <div class="panel-head"><h2 id="importTitle">Add places from social media</h2></div>
-        <p class="panel-note">Paste TikTok or YouTube links, or a caption. For Instagram, add a screenshot. Every place is checked on Google Maps before it's added.</p>
+        <ol class="import-steps">
+          <li>Paste TikTok or YouTube links or a caption, add screenshots, or both (use screenshots for Instagram)</li>
+          <li>Press <strong>Find the places</strong>. Every place is checked on Google Maps before it's added</li>
+        </ol>
         <form id="importForm">
           <label class="sr-only" for="importText">Links or caption</label>
           <textarea id="importText" rows="3" placeholder="https://www.tiktok.com/@…  or paste the caption"></textarea>
@@ -151,7 +154,8 @@
             <span class="drop-sub">or click to choose files</span>
           </label>
           <ul class="thumbs" id="thumbs"></ul>
-          <button class="btn-ghost" id="importBtn" type="submit">Find the places</button>
+          <button class="btn-action" id="importBtn" type="submit" disabled>Find the places</button>
+          <p class="import-hint" id="importHint">Add a link, caption or screenshot first.</p>
         </form>
         <ul class="import-results" id="importResults"></ul>
       </section>

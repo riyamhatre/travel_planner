@@ -15,10 +15,12 @@ is recorded, so the UI can say what was changed and why.
 from __future__ import annotations
 
 import math
+import re
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from datetime import date, datetime, time, timedelta
 
+from .fares import reprice_trip
 from .models import Candidate, CostBreakdown, DayPlan, ItineraryStop, Leg, TripRequest
 from .optimizer import optimize
 
@@ -38,6 +40,44 @@ MAX_TRIES_PER_SLOT = 4
 EVENT_GRACE = timedelta(minutes=10)
 KM_PENALTY = 0.4  # score points per km from the current stop: keeps the day from zig-zagging
 CHOSEN_BONUS = 1.0  # bonus for stops the optimizer picked
+MUST_DO_BONUS = 100.0  # places the group imported from social media: tried first, even if farther
+
+
+def meals_per_day(req: TripRequest) -> int:
+    """Meal slots (lunch, dinner) that fall inside the group's day."""
+    return sum(1 for _, kinds, t in SLOTS if "food" in kinds and req.day_start <= t < req.day_end)
+
+
+def cuisine_plan(req: TripRequest, n_hoods: int) -> list[list[str]]:
+    """Which cuisines to search in each day's neighborhood: only as many as there are
+    meals there, rotating through the group's picks so a longer trip covers them all.
+    5 picks, 1 day -> [[pizza, chinese]]; 2 days -> [[pizza, chinese], [thai, mexican]]."""
+    picks = req.cuisines
+    out: list[list[str]] = []
+    start = 0
+    for h in range(n_hoods):
+        days_here = sum(1 for d in range(req.duration_days) if d % n_hoods == h)
+        n = min(meals_per_day(req) * days_here, len(picks))
+        out.append([picks[(start + k) % len(picks)] for k in range(n)] if picks else [])
+        start += n
+    return out
+
+
+def _name_tokens(name: str) -> list[str]:
+    """'The Champion Pizza - Ditmars' -> ['champion', 'pizza']"""
+    base = re.split(r"\s+[-–|]\s+", name.lower())[0]
+    words = re.sub(r"[^a-z0-9 ]+", "", base.replace("'", "")).split()
+    return words[1:] if words[:1] == ["the"] else words
+
+
+def same_place(a: str, b: str) -> bool:
+    """Same venue or same chain: one name is the other plus a branch suffix
+    ('Champion Pizza' / 'Champion Pizza Ditmars'), or an event repeating on another day."""
+    x, y = sorted((_name_tokens(a), _name_tokens(b)), key=len)
+    if not x:
+        return False
+    distinctive = len(x) >= 2 or len("".join(x)) >= 6  # never match on a bare word like 'pizza'
+    return distinctive and y[: len(x)] == x
 
 
 # --------------------------------------------------------------------------- #
@@ -131,12 +171,21 @@ async def schedule(
     pool: list[Candidate],
     travel: TravelFn,
     fare: float | None,
+    fare_rules: dict | None = None,  # MTA rules (fares.json): re-price rides once the plan is fixed
 ) -> tuple[list[DayPlan], CostBreakdown, list[str]]:
     notes: list[str] = []
     budget = Budget(left=req.budget_per_person_usd, fare_reserve=fare or 0)
     ordered, chosen_ids = preselect(pool, req, fare or 0)
     used: set[str] = set()
+    used_names: list[str] = []  # scheduled names: no chain branch or repeat event twice
     plans: list[DayPlan] = []
+
+    def repeat(c: Candidate) -> bool:
+        return c.id in used or any(same_place(c.name, n) for n in used_names)
+
+    # Variety: no two meals of the same cuisine in one day (pizza Monday and Tuesday is
+    # fine, pizza for lunch and dinner isn't), unless the group picked just one cuisine.
+    vary_cuisine = len(req.cuisines) != 1
 
     for d in range(req.duration_days):
         day = req.start_date + timedelta(days=d)
@@ -144,6 +193,7 @@ async def schedule(
         day_start = datetime.combine(day, req.day_start)
         day_end = datetime.combine(day, req.day_end)
         plan = DayPlan(date=day, neighborhood=hood_name)
+        cuisines_today: set[str] = set()
 
         here: Place = req.start_location
         here_name = "Start"
@@ -169,7 +219,7 @@ async def schedule(
             # Fixed-time events: go if we can arrive on time
             if isinstance(what, Candidate):
                 ev = what
-                if ev.id in used:
+                if repeat(ev):
                     continue
                 leg = await travel(here, _where(ev), clock, here_name, ev.name, f"d{d}.{len(plan.stops)}")
                 if not leg or leg.out_of_scope or leg.duration_min > req.max_travel_min:
@@ -184,6 +234,7 @@ async def schedule(
                 plan.stops.append(ItineraryStop(candidate=ev, start=ev.fixed_start, end=end, leg_in=leg))
                 budget.spend(ev, leg)
                 used.add(ev.id)
+                used_names.append(ev.name)
                 here, here_name, clock = _where(ev), ev.name, end
                 continue
 
@@ -192,14 +243,16 @@ async def schedule(
             tries = 0
 
             def rank(c: Candidate, here: Place = here) -> float:
-                bonus = CHOSEN_BONUS if c.id in chosen_ids else 0
+                bonus = (CHOSEN_BONUS if c.id in chosen_ids else 0) + (MUST_DO_BONUS if c.required else 0)
                 return -(c.score + bonus - KM_PENALTY * _km(here, _where(c)))
 
             nearby_first = sorted(ordered, key=rank)
             for c in nearby_first:
                 if tries >= MAX_TRIES_PER_SLOT:
                     break
-                if c.id in used or c.kind not in kinds or c.kind == "event" or c.score <= -50:
+                if vary_cuisine and c.kind == "food" and c.cuisine in cuisines_today:
+                    continue
+                if repeat(c) or c.kind not in kinds or c.kind == "event" or c.score <= -50:
                     continue
                 if c.neighborhood_id not in (hood_id, None):
                     continue
@@ -225,6 +278,9 @@ async def schedule(
                 plan.stops.append(ItineraryStop(candidate=c, start=start, end=end, leg_in=leg))
                 budget.spend(c, leg)
                 used.add(c.id)
+                used_names.append(c.name)
+                if c.kind == "food" and c.cuisine:
+                    cuisines_today.add(c.cuisine)
                 here, here_name, clock = _where(c), c.name, end
                 break
 
@@ -240,4 +296,8 @@ async def schedule(
             notes.append(f"Day {d + 1}: nothing in {hood_name} fit your time, travel and budget limits.")
         plans.append(plan)
 
+    # Planning charged a full fare per leg (never too low). Now apply MTA's free
+    # transfers and weekly cap to the final rides, which can only lower the total.
+    if fare_rules:
+        budget.costs.transit = reprice_trip(plans, fare_rules)
     return plans, budget.costs, notes[:8]

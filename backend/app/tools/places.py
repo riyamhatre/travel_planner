@@ -20,6 +20,7 @@ FIELDS = ",".join(
         "places.formattedAddress",
         "places.location",
         "places.types",
+        "places.primaryType",
         "places.primaryTypeDisplayName",
         "places.priceLevel",
         "places.priceRange",
@@ -45,6 +46,44 @@ PRICE_LEVEL_USD = {
     "PRICE_LEVEL_EXPENSIVE": 70,
     "PRICE_LEVEL_VERY_EXPENSIVE": 120,
 }
+
+# Last resort when neither Google nor a web search finds a ticket price: a typical NYC
+# adult admission, so the budget reserves money instead of counting $0. Shown as
+# "assumed" with a warning. Checked in order (most specific first). Art galleries are
+# left out on purpose: most NYC galleries are free.
+TYPICAL_ADMISSION_USD = {
+    "amusement_park": 40,
+    "aquarium": 30,
+    "zoo": 25,
+    "museum": 25,
+}
+
+# Google restaurant types -> the cuisines users pick in the app. Other "<x>_restaurant"
+# types (greek, peruvian...) keep their own name, so variety checks still work.
+_CUISINE_ALIASES = {
+    "sushi": "japanese", "ramen": "japanese",
+    "vegan": "vegetarian",
+    "dim_sum": "chinese",
+}
+_GENERIC_RESTAURANT = {"restaurant", "fast_food", "family", "fine_dining", "buffet", "brunch", "breakfast",
+                       "lunch", "dinner", "diner", "food_court", "bar_and_grill"}
+_CUISINE_WORDS = ["pizza", "sushi", "ramen", "taco", "halal", "thai", "chinese", "mexican",
+                  "italian", "japanese", "korean", "indian", "vegetarian", "vegan"]
+
+
+def cuisine_of(types: list[str], primary: str | None = None, name: str = "") -> str | None:
+    """'pizza' for a pizza_restaurant, 'japanese' for a ramen_restaurant, etc."""
+    for t in [primary or "", *types]:
+        if t.endswith("_restaurant"):
+            c = t.removesuffix("_restaurant")
+            if c not in _GENERIC_RESTAURANT:
+                return _CUISINE_ALIASES.get(c, c)
+    if "pizza" in (primary or ""):  # e.g. "pizza_delivery"
+        return "pizza"
+    low = name.lower()  # last resort: "Joe's Pizza", "Halal Guys"
+    word = next((w for w in _CUISINE_WORDS if re.search(rf"\b{w}", low)), None)
+    return {"taco": "mexican", **_CUISINE_ALIASES}.get(word, word) if word else None
+
 
 # NYC bounding box (five boroughs), used to reject places outside the city
 NYC_BOUNDS = {"lat": (40.477, 40.918), "lng": (-74.260, -73.700)}
@@ -127,6 +166,13 @@ def to_candidate(p: dict, kind: str, tags: set[str], neighborhood_id: str | None
 
     if cost is None and free_kind:
         cost, cost_src = 0.0, "Free public space (Google Places type)"
+    typical = None
+    if cost is None:
+        typical = next((usd for t, usd in TYPICAL_ADMISSION_USD.items() if t in types), None)
+        # Google sometimes files museums under other types (e.g. "Museum of Nostalgia" is a
+        # toy_store). Reserving money that turns out unneeded is the safer mistake.
+        if typical is None and kind == "activity" and re.search(r"\bmuseum\b", name, re.I):
+            typical = TYPICAL_ADMISSION_USD["museum"]
     if cost is not None:
         facts.append(Fact(key=f"place.{pid}.cost_usd", value=cost, source=cost_src, url=url))
 
@@ -141,6 +187,8 @@ def to_candidate(p: dict, kind: str, tags: set[str], neighborhood_id: str | None
         address=p.get("formattedAddress"),
         cost_per_person_usd=cost or 0,
         price_known=cost is not None,
+        typical_cost_usd=typical,
+        cuisine=cuisine_of(p.get("types", []), p.get("primaryType"), name) if kind == "food" else None,
         duration_hours=duration_h,
         open_periods=(p.get("regularOpeningHours") or {}).get("periods", []),
         rating=p.get("rating"),

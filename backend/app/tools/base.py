@@ -36,8 +36,10 @@ async def _get_redis():
     return _redis or None
 
 
-def _cache_key(method: str, url: str, params: Any, body: Any) -> str:
-    raw = json.dumps([method, url, params, body], sort_keys=True, default=str)
+def _cache_key(method: str, url: str, params: Any, body: Any, fields: str | None = None) -> str:
+    # `fields` (Google's field mask) is part of the key: asking for more fields must
+    # not return an old cached answer without them. API keys are never part of it.
+    raw = json.dumps([method, url, params, body, fields], sort_keys=True, default=str)
     return "http:" + hashlib.sha256(raw.encode()).hexdigest()
 
 
@@ -54,7 +56,7 @@ async def fetch_json(
     headers: dict | None = None,
     ttl: int | None = None,
 ) -> dict:
-    key = _cache_key(method, url, params, json_body)
+    key = _cache_key(method, url, params, json_body, (headers or {}).get("X-Goog-FieldMask"))
     r = await _get_redis()
     if r:
         try:
