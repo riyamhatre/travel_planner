@@ -7,6 +7,7 @@ media so a place only enters a trip if Google confirms it exists in NYC.
 from __future__ import annotations
 
 import re
+from difflib import SequenceMatcher
 
 from ..config import get_settings
 from ..models import Candidate, Fact
@@ -197,10 +198,105 @@ def to_candidate(p: dict, kind: str, tags: set[str], neighborhood_id: str | None
     )
 
 
-async def verify_place(name: str, area_hint: str = "New York, NY") -> dict | None:
-    """Best Google match for an extracted place name, only if it's inside NYC."""
-    for p in await search(f"{name}, {area_hint}", limit=3):
+# Words that say what kind of place it is, not which one: sharing only these doesn't make
+# two names the same place ("Prosperity Dumpling" is not "Tasty Dumpling").
+_GENERIC_NAME_WORDS = {
+    "the", "a", "an", "of", "and", "at", "on", "in", "nyc", "new", "york", "ny", "brooklyn", "manhattan", "queens",
+    "restaurant", "restaurants", "cafe", "cafes", "coffee", "bar", "bars", "pub", "grill", "kitchen", "house", "shop",
+    "deli", "delicatessen", "bakery", "pizza", "pizzeria", "dumpling", "dumplings", "noodle", "noodles", "ramen", "sushi",
+    "tacos", "taqueria", "burger", "burgers", "bagel", "bagels", "tea", "parlor", "diner", "bistro", "eatery", "co",
+    "museum", "park", "garden", "gallery", "market", "store", "club", "lounge", "hall", "center", "centre", "nyc's",
+}
+
+
+def _words(name: str) -> list[str]:
+    return re.findall(r"[a-z0-9]+", name.lower().replace("'", "").replace("’", "").replace("&", " and "))
+
+
+def name_matches(query: str, google_name: str) -> bool:
+    """Is Google's place plausibly the one the post named? At least half of the post's
+    distinctive words must appear in Google's name (or be a nickname prefix: 'The Met' ->
+    Metropolitan), or the post uses the acronym ('MoMA'). All-generic names ('Pizza Place')
+    must match exactly. Chains sharing a name ('Joe's Pizza' / 'Joe's Shanghai') still match:
+    the search itself ranks the named one first."""
+    q, g = _words(query), _words(google_name)
+    if not q or not g:
+        return False
+    if "".join(q) == "".join(g):  # same name, different spacing: "Tokyoya" / "Tokyo Ya"
+        return True
+    qd = [w for w in q if w not in _GENERIC_NAME_WORDS]
+    gd = [w for w in g if w not in _GENERIC_NAME_WORDS]
+    if not qd:
+        return False  # "Pizza Place": too vague to accept anything but an exact match
+    initials = {"".join(x[0] for x in g), "".join(x[0] for x in g if x != "the")}
+    if any(len(w) >= 3 and w in initials for w in qd):
+        return True
+
+    def hit(w: str) -> bool:
+        """Same word, a nickname prefix ('met' -> metropolitan), or a small typo ('shangai' -> shanghai)."""
+        if w in gd or (len(w) >= 3 and any(x.startswith(w) for x in gd)):
+            return True
+        return len(w) >= 5 and any(SequenceMatcher(None, w, x).ratio() >= 0.85 for x in gd)
+
+    # Two-thirds of the distinctive words: a two-word name needs both ('Mini Konbini' is not
+    # 'Mini Market'), longer names may differ a little ('Shu Jiao Fuzhou' / 'Shu Jiao Fu Zhou').
+    return sum(hit(w) for w in qd) * 3 >= len(qd) * 2
+
+
+# Google results that are areas, not places you can visit as a stop ("Flushing", "Chinatown")
+AREA_TYPES = {
+    "locality", "sublocality", "sublocality_level_1", "sublocality_level_2", "neighborhood", "political",
+    "administrative_area_level_1", "administrative_area_level_2", "colloquial_area", "postal_code", "country",
+}  # not "route": the Staten Island Ferry is one
+_STREET_FILLER = {"st", "street", "ave", "avenue", "blvd", "boulevard", "rd", "road", "pl", "place", "fl", "floor",
+                  "ste", "suite", "new", "york", "ny", "nyc", "usa", "e", "w", "n", "s", "east", "west", "north", "south"}
+
+
+def is_area(p: dict) -> bool:
+    return bool(set(p.get("types", [])) & AREA_TYPES)
+
+
+def address_matches(hint: str | None, google_address: str | None) -> bool:
+    """Does an address or street from the post fit Google's address? '118A Eldridge St' -> needs
+    118a and eldridge; 'Carmine St' -> needs carmine. A neighborhood ('Chinatown') never matches,
+    since Google's addresses don't name neighborhoods."""
+    if not hint or not google_address:
+        return False
+    h, g = _words(hint), set(_words(google_address))
+    numbers = [w for w in h if any(ch.isdigit() for ch in w)]
+    streets = [w for w in h if not any(ch.isdigit() for ch in w) and w not in _STREET_FILLER]
+    if numbers:
+        return numbers[0] in g and (not streets or streets[0] in g)
+    return bool(streets) and streets[0] in g and any(x in g for x in ("st", "ave", "blvd", "pl", "rd", "street", "avenue"))
+
+
+async def find_branches(name: str, area_hint: str = "New York, NY", address: str | None = None,
+                        near: tuple[float, float] | None = None) -> list[dict]:
+    """Every Google result that IS the named place in NYC (one per branch for chains), best
+    first. If the post gave an address or street that fits one branch, only that one.
+    `near`: search around this point (the post's other places) to surface the local branch."""
+    hint = address or area_hint
+    out = []
+    lat, lng = near if near else (None, None)
+    for p in await search(f"{name}, {hint}", lat, lng, radius_m=1500, limit=5):
         loc = p.get("location", {})
-        if in_nyc(loc.get("latitude"), loc.get("longitude"), p.get("formattedAddress")):
-            return p
-    return None
+        if is_area(p) or not in_nyc(loc.get("latitude"), loc.get("longitude"), p.get("formattedAddress")):
+            continue
+        if name_matches(name, (p.get("displayName") or {}).get("text", "")):
+            out.append(p)
+    at_address = [p for p in out if address_matches(address, p.get("formattedAddress"))
+                  or address_matches(area_hint, p.get("formattedAddress"))]
+    if at_address:
+        return at_address[:1]
+    # "Russ & Daughters Cafe" is the cafe, not the "Russ & Daughters" shop down the street
+    # (only when it narrows things down: branches that all share one name stay, for the branch picker)
+    same_name = [p for p in out if _words((p.get("displayName") or {}).get("text", "")) == _words(name)]
+    return same_name if same_name and len(same_name) < len(out) else out
+
+
+async def verify_place(name: str, area_hint: str = "New York, NY", address: str | None = None) -> dict | None:
+    """Best Google match for an extracted place name: inside NYC, a place rather than an area,
+    AND actually the place named. Google returns its nearest guess when the exact place isn't
+    found, so the top result alone could save the wrong restaurant into someone's trip."""
+    branches = await find_branches(name, area_hint, address)
+    return branches[0] if branches else None

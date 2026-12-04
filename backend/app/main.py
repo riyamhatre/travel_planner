@@ -24,8 +24,7 @@ from fastapi.staticfiles import StaticFiles
 from .agent.pipeline import build_itinerary
 from .config import get_settings
 from .discovery import discover_places, load_neighborhoods, rank_neighborhoods
-from .intake import links, screenshot
-from .intake.text import ImportText, extract_from_text
+from .intake.social import import_places
 from .models import Candidate, Itinerary, Member, Neighborhood, Swipe, TripRequest
 from .scoring import score_candidate, score_neighborhood, vote_tally
 from .store import get_store
@@ -160,20 +159,6 @@ async def import_social(
 ) -> dict:
     """`text` can hold TikTok/YouTube links and/or a pasted caption. `images` are screenshots."""
     await _trip(trip_id)
-    notices: list[str] = []
-    extracted = []
-
-    urls, caption = links.split_links(text)
-    for url in urls[:5]:
-        try:
-            extracted += await extract_from_text(await links.fetch_link_text(url))
-        except links.LinkNotSupported as e:
-            notices.append(str(e))
-        except Exception:
-            notices.append(f"Couldn't read {url}. Try a screenshot or paste the caption.")
-    if caption:
-        extracted += await extract_from_text(ImportText(text=caption, source="Pasted caption"))
-
     blobs = []
     max_bytes = get_settings().max_upload_mb * 1024 * 1024
     for f in images or []:
@@ -181,10 +166,8 @@ async def import_social(
         if len(data) > max_bytes:
             raise HTTPException(413, f"{f.filename} is larger than {get_settings().max_upload_mb} MB.")
         blobs.append(data)
-    if blobs:
-        extracted += await screenshot.extract_from_images(blobs, extra_text=caption)
 
-    verified = await screenshot.verify_all(extracted)
+    _, verified, notices = await import_places(text, blobs)
     for v in verified:
         if v.verified and v.candidate:
             await get_store().append(trip_id, "saved", v.candidate.model_dump(mode="json"))

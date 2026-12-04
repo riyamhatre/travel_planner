@@ -15,6 +15,7 @@ class ImportText(BaseModel):
 class ExtractedPlace(BaseModel):
     name: str
     area_hint: str | None = None
+    address: str | None = None  # street address or street written in the post: picks the right branch
     type: str = ""
     evidence: str = ""
     source: str = ""
