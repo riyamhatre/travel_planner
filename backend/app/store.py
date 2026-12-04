@@ -10,7 +10,7 @@ A trip is stored as one JSON document:
 from __future__ import annotations
 
 import uuid
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Any, Protocol
 
 from .config import get_settings
@@ -29,7 +29,7 @@ class MemoryStore:
 
     async def create(self, data: dict) -> str:
         trip_id = uuid.uuid4().hex[:8]
-        self._trips[trip_id] = {**data, "created_at": datetime.now(timezone.utc).isoformat()}
+        self._trips[trip_id] = {**data, "created_at": datetime.now(UTC).isoformat()}
         return trip_id
 
     async def get(self, trip_id: str) -> dict | None:
@@ -53,7 +53,7 @@ class FirestoreStore:
     async def create(self, data: dict) -> str:
         trip_id = uuid.uuid4().hex[:8]
         await self._db.collection(self.COLLECTION).document(trip_id).set(
-            {**data, "created_at": datetime.now(timezone.utc).isoformat()}
+            {**data, "created_at": datetime.now(UTC).isoformat()}
         )
         return trip_id
 

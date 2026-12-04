@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import json
 import math
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -39,8 +39,8 @@ def to_utc_rfc3339(dt: datetime) -> str:
     Times in the past are moved to 5 minutes from now (Google rejects past times)."""
     if dt.tzinfo is None:
         dt = dt.replace(tzinfo=NY_TZ)
-    dt = dt.astimezone(timezone.utc)
-    soonest = datetime.now(timezone.utc) + timedelta(minutes=5)
+    dt = dt.astimezone(UTC)
+    soonest = datetime.now(UTC) + timedelta(minutes=5)
     return max(dt, soonest).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 

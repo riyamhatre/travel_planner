@@ -6,7 +6,8 @@ regenerate the narrative or strip the offending sentences.
 from __future__ import annotations
 
 import re
-from typing import Any, Iterable
+from collections.abc import Iterable
+from typing import Any
 
 from .models import Fact, VerificationResult
 

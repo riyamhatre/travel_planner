@@ -1,4 +1,4 @@
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 import pytest
 
@@ -29,8 +29,8 @@ def test_naive_time_is_treated_as_new_york():
 
 
 def test_past_time_moves_to_future():
-    out = routes.to_utc_rfc3339(datetime(2020, 1, 1, tzinfo=timezone.utc))
-    assert out > datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    out = routes.to_utc_rfc3339(datetime(2020, 1, 1, tzinfo=UTC))
+    assert out > datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 def test_parse_leg_steps_lines_and_walk_merge():

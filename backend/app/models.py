@@ -6,8 +6,8 @@ never allowed to introduce a number that isn't backed by a Fact.
 """
 from __future__ import annotations
 
-from datetime import date, datetime, time, timezone
-from enum import Enum
+from datetime import UTC, date, datetime, time
+from enum import StrEnum
 from typing import Any, Literal
 
 from pydantic import BaseModel, Field
@@ -22,14 +22,14 @@ class Fact(BaseModel):
     key: str  # e.g. "leg.0-1.duration_min", "place.<id>.rating"
     value: Any
     source: str  # e.g. "Google Places", "Google Routes", "MTA fare table"
-    fetched_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    fetched_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
     url: str | None = None
 
 
 # ---------------------------------------------------------------------------
 # Trip setup
 # ---------------------------------------------------------------------------
-class Interest(str, Enum):
+class Interest(StrEnum):
     food = "food"
     cafes = "cafes"
     nature = "nature"
