@@ -76,3 +76,10 @@ def test_build_itinerary_end_to_end(fakes):
     names = [s.candidate.name for d in itin.days for s in d.stops]
     assert not any(n.endswith("-bar") for n in names)  # Sam vetoed nightlife
     assert itin.narrative and itin.member_fit.keys() == {"Riya", "Sam"}
+
+
+def test_one_fan_cant_outvote_the_group():
+    votes = [Swipe(member="Riya", item_id="astoria", kind="destination", action="like")]
+    votes += [Swipe(member=m, item_id="astoria", kind="destination", action="dislike") for m in ("Sam", "Kai", "Lee")]
+    picked = pipeline.pick_day_neighborhoods(HOODS, vote_tally(votes), 3)
+    assert "astoria" not in [h.id for h in picked]

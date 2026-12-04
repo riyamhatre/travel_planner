@@ -90,7 +90,7 @@ def test_stops_are_in_time_order_and_within_the_day():
     pool = [cand(f"a{i}", "activity") for i in range(4)] + [cand(f"f{i}", "food") for i in range(3)] + [cand("c", "cafe")]
     days, _, _ = run(req(), pool)
     stops = days[0].stops
-    assert all(a.end <= b.start for a, b in zip(stops, stops[1:]))
+    assert all(a.end <= b.start for a, b in zip(stops, stops[1:], strict=False))
     assert stops[0].start >= datetime.combine(SAT, time(10, 0))
     assert stops[-1].end <= datetime.combine(SAT, time(21, 0))
 
@@ -218,3 +218,31 @@ def test_same_neighborhood_two_days_gets_four_meals_worth():
 def test_fewer_picks_than_meals_and_no_picks():
     assert cuisine_plan(req(members=_member(["thai"])), 1) == [["thai"]]
     assert cuisine_plan(req(members=_member([])), 2) == [[], []]  # -> generic "restaurants" search
+
+
+def test_budget_is_paced_across_days():
+    """Day 1 can't spend what day 2 needs: each day gets an even share of what's left."""
+    r = req(duration_days=2, members=[Member(name="R", budget_cap_usd=60, interests=[Interest.museums])])
+    pool = [cand(f"m{i}", "activity", cost=15, minutes_away=5) for i in range(8)]  # unpaced: 3 on day 1, 0 on day 2
+    days, costs, _ = asyncio.run(schedule(r, [("dumbo", "DUMBO")], pool, fake_travel(), 3.0))
+    assert all(d.stops for d in days), [len(d.stops) for d in days]
+    assert costs.total <= 60
+
+
+def test_required_place_may_use_later_days_share():
+    r = req(duration_days=2, members=[Member(name="R", budget_cap_usd=80, interests=[Interest.food])])
+    pool = [cand("tasting-menu", "food", cost=60, minutes_away=5, required=True)]
+    days, _, _ = asyncio.run(schedule(r, [("dumbo", "DUMBO")], pool, fake_travel(), 3.0))
+    assert any(s.candidate.id == "tasting-menu" for d in days for s in d.stops)
+
+
+def test_every_member_gets_a_stop_they_care_about():
+    """Parks score higher here, but the museum fan should still get a museum when it fits."""
+    r = req(members=[Member(name="Park fan", budget_cap_usd=100, interests=[Interest.nature]),
+                     Member(name="Art fan", budget_cap_usd=100, interests=[Interest.museums])])
+    parks = [cand(f"park{i}", "activity", cost=0, score=2.0) for i in range(4)]  # a clear but ordinary lead
+    for p in parks:
+        p.tags = {"nature"}
+    museum = cand("museum", "activity", cost=20, score=1.0)  # tags={"museums"}
+    days, _, _ = run(r, [*parks, museum])
+    assert "museum" in [s.candidate.id for d in days for s in d.stops]

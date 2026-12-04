@@ -99,7 +99,7 @@ async def discover_places(
     for cuisine in (picks or ["restaurants"]):
         q = "restaurants" if cuisine == "restaurants" else f"{cuisine} restaurants"
         jobs.append((f"{q} {where}", "food", {"food"}, MEAL_HOURS, True, None if cuisine == "restaurants" else cuisine))
-    for interest in req.interests:
+    for interest in sorted(req.interests):  # sorted: same trip -> same plan, on every server
         if interest in INTEREST_QUERIES:
             text, kind, hours, price_filter = INTEREST_QUERIES[interest]
             jobs.append((f"{text} {where}", kind, {interest}, hours, price_filter, None))

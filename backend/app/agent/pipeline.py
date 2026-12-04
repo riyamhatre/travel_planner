@@ -26,9 +26,14 @@ log = logging.getLogger(__name__)
 
 
 def pick_day_neighborhoods(ranked: list[Neighborhood], tally: dict[str, Counter], days: int) -> list[Neighborhood]:
-    """Liked neighborhoods first (by votes), then the best-ranked ones."""
+    """Liked neighborhoods first (by votes), then the best-ranked ones. 'Liked' means the
+    group leans yes: more likes + saves than dislikes, so one fan can't outvote three."""
+    def votes(n: Neighborhood) -> tuple[int, int]:
+        t = tally.get(n.id) or Counter()
+        return t["like"] + t["save"], t["dislike"]
+
     liked = sorted(
-        (n for n in ranked if tally.get(n.id) and tally[n.id]["like"] + tally[n.id]["save"] > 0),
+        (n for n in ranked if votes(n)[0] > votes(n)[1]),
         key=lambda n: (vote_score(tally.get(n.id)), n.score),
         reverse=True,
     )
@@ -36,7 +41,8 @@ def pick_day_neighborhoods(ranked: list[Neighborhood], tally: dict[str, Counter]
     for n in ranked:
         if len(picked) >= days:
             break
-        if n not in picked and not (tally.get(n.id) and tally[n.id]["dislike"] > tally[n.id]["like"]):
+        yes, no = votes(n)
+        if n not in picked and no <= yes:
             picked.append(n)
     return picked or ranked[:1]
 

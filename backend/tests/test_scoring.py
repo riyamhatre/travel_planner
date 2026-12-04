@@ -56,8 +56,15 @@ def test_closer_neighborhood_scores_higher():
 
 def test_veto_removes_matches():
     r = req()
-    assert score_neighborhood(hood(tags=("nightlife",)), r, {}) == VETO
-    assert score_candidate(cand(tags=("nightlife",), kind="nightlife"), r, {}, set()) == VETO
+    assert score_candidate(cand(tags=("nightlife",), kind="nightlife"), r, {}, set()) == VETO  # no bar in the plan...
+
+
+def test_category_veto_lowers_a_neighborhood_but_keeps_it():
+    """...but 'no nightlife' doesn't remove the West Village: it has bars, it isn't one."""
+    r = req()
+    with_bars = score_neighborhood(hood(tags=("nature", "nightlife")), r, {})
+    without = score_neighborhood(hood(tags=("nature", "cafes")), r, {})
+    assert with_bars != VETO and with_bars < without
 
 
 def test_social_save_and_cuisine_boost():
@@ -93,3 +100,28 @@ def test_cuisine_bonus_uses_type_not_just_name():
     nan_xiang = Candidate(id="n", name="Nan Xiang", kind="food", tags={"food"}, cuisine="chinese")
     joes = Candidate(id="j", name="Joe's Pizza", kind="food", tags={"food"}, cuisine="pizza")
     assert score_candidate(nan_xiang, r, {}, set()) == score_candidate(joes, r, {}, set())
+
+
+def _with_veto(veto):
+    r = req()
+    r.members[1].veto = veto
+    return r
+
+
+def test_veto_matches_whole_words_not_substrings():
+    r = _with_veto("no seafood")
+    assert score_candidate(cand(kind="food", tags=("food",), cuisine="italian"), r, {}, set()) != VETO
+    assert score_candidate(cand(kind="food", tags=("food",), cuisine="seafood"), r, {}, set()) == VETO
+    assert score_neighborhood(hood(tags=("food",)), r, {}) != VETO
+
+
+def test_veto_understands_everyday_words():
+    for veto in ("no bars", "no clubs or drinking", "Not into PUBS"):
+        assert score_candidate(cand(kind="nightlife", tags=("nightlife",)), _with_veto(veto), {}, set()) == VETO, veto
+    assert score_candidate(cand(tags=("museums",)), _with_veto("no museum please"), {}, set()) == VETO
+
+
+def test_veto_by_name_needs_the_whole_name():
+    r = _with_veto("not williamsburg please")
+    assert score_neighborhood(hood(id="williamsburg", tags=("food",)), r, {}) == VETO
+    assert score_neighborhood(hood(id="burg", tags=("food",)), r, {}) != VETO  # 'burg' is inside 'williamsburg'

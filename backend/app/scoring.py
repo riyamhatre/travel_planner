@@ -1,6 +1,7 @@
 """Group preference scoring: interests, cuisines, vetoes, votes and social saves."""
 from __future__ import annotations
 
+import re
 from collections import Counter
 
 from .models import Candidate, Neighborhood, Swipe, TripRequest
@@ -29,16 +30,46 @@ def vote_score(tally: Counter | None) -> float:
     return tally["like"] * LIKE_WEIGHT + tally["save"] * SAVE_WEIGHT + tally["dislike"] * DISLIKE_WEIGHT
 
 
-def _vetoed(req: TripRequest, name: str, tags: set[str]) -> bool:
+# Everyday words people type in a veto -> the app's interest tags ("no bars" = no nightlife)
+VETO_SYNONYMS = {
+    "bar": "nightlife", "bars": "nightlife", "pub": "nightlife", "pubs": "nightlife", "club": "nightlife",
+    "clubs": "nightlife", "clubbing": "nightlife", "drinking": "nightlife", "drinks": "nightlife",
+    "museum": "museums", "gallery": "museums", "galleries": "museums",
+    "park": "nature", "parks": "nature", "hiking": "nature", "outdoors": "nature",
+    "shop": "shopping", "shops": "shopping", "stores": "shopping", "malls": "shopping",
+    "cafe": "cafes", "coffee": "cafes",
+}
+
+
+def veto_terms(veto: str | None) -> set[str]:
+    """Whole words of a veto plus the tags they mean. Whole words, so 'no seafood'
+    doesn't veto 'food', and 'no bars' does veto nightlife."""
+    words = set(re.findall(r"[a-z]+", (veto or "").lower()))
+    return words | {VETO_SYNONYMS[w] for w in words if w in VETO_SYNONYMS}
+
+
+def _names_in(veto: str, name: str) -> bool:
+    """The veto mentions this place or neighborhood by name ('not Williamsburg please')."""
+    return bool(name.strip()) and re.search(rf"(?<![a-z0-9]){re.escape(name.lower())}(?![a-z0-9])", veto) is not None
+
+
+def _vetoed(req: TripRequest, name: str, tags: set[str], cuisine: str | None = None) -> bool:
     for m in req.members:
         veto = (m.veto or "").lower()
-        if veto and (any(t in veto for t in tags) or name.lower() in veto):
+        if not veto:
+            continue
+        terms = veto_terms(veto)
+        if terms & set(tags) or (cuisine and cuisine.lower() in terms) or _names_in(veto, name):
             return True
     return False
 
 
 def score_neighborhood(n: Neighborhood, req: TripRequest, tally: dict[str, Counter]) -> float:
-    if _vetoed(req, n.name, set(n.tags)):
+    """A neighborhood is removed only when a veto names it ("not Williamsburg"). Its tags say
+    what it HAS, not what it is: "no bars" means no bar in the plan (stops are vetoed one by
+    one in score_candidate), not "never go to the West Village". A neighborhood that has the
+    vetoed thing ranks a bit lower instead, like one dislike."""
+    if any(m.veto and _names_in(m.veto.lower(), n.name) for m in req.members):
         return VETO
     interest_hits = 0.0
     for m in req.members:
@@ -47,11 +78,13 @@ def score_neighborhood(n: Neighborhood, req: TripRequest, tally: dict[str, Count
     score = interest_hits / len(req.members) * 3
     if n.travel_min is not None:
         score -= n.travel_min / req.max_travel_min  # closer is better
+    vetoed_tags = sum(len(veto_terms(m.veto) & set(n.tags)) for m in req.members if m.veto)
+    score += vetoed_tags * DISLIKE_WEIGHT
     return round(score + vote_score(tally.get(n.id)), 3)
 
 
 def score_candidate(c: Candidate, req: TripRequest, tally: dict[str, Counter], saved_ids: set[str]) -> float:
-    if _vetoed(req, c.name, c.tags):
+    if _vetoed(req, c.name, c.tags, c.cuisine):
         return VETO
     score = 0.0
     for m in req.members:
