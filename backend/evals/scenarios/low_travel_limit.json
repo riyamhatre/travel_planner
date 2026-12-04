@@ -1,0 +1,23 @@
+{
+  "description": "Max 15 minutes per ride: only close neighborhoods",
+  "request": {
+    "start_location": "Union Square, New York, NY",
+    "start_date": "2027-01-09",
+    "duration_days": 1,
+    "max_travel_min": 15,
+    "members": [
+      {
+        "name": "A",
+        "budget_cap_usd": 80,
+        "interests": [
+          "food",
+          "cafes"
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "days": 1,
+    "min_stops_per_day": 2
+  }
+}

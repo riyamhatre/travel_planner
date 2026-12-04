@@ -1,0 +1,68 @@
+{
+  "description": "Two places imported from TikTok in different neighborhoods are both planned",
+  "live": false,
+  "request": {
+    "start_location": "Union Square, New York, NY",
+    "start_date": "2027-01-09",
+    "duration_days": 2,
+    "max_travel_min": 45,
+    "members": [
+      {
+        "name": "Riya",
+        "budget_cap_usd": 120,
+        "interests": [
+          "food",
+          "nature"
+        ]
+      },
+      {
+        "name": "Sam",
+        "budget_cap_usd": 120,
+        "interests": [
+          "cafes"
+        ]
+      }
+    ]
+  },
+  "world": {
+    "places": [
+      {
+        "name": "Golden Steam Dumplings",
+        "hood": "chinatown",
+        "types": [
+          "chinese_restaurant",
+          "restaurant",
+          "food"
+        ],
+        "price_level": 1,
+        "hours": {
+          "open": "10:00",
+          "close": "21:00"
+        }
+      },
+      {
+        "name": "Skyline Rooftop Garden",
+        "hood": "long-island-city",
+        "types": [
+          "park"
+        ]
+      }
+    ]
+  },
+  "saves": [
+    {
+      "name": "Golden Steam Dumplings",
+      "area": "Chinatown"
+    },
+    {
+      "name": "Skyline Rooftop Garden",
+      "area": "Long Island City"
+    }
+  ],
+  "expect": {
+    "must_include": [
+      "Golden Steam Dumplings",
+      "Skyline Rooftop Garden"
+    ]
+  }
+}

@@ -1,0 +1,48 @@
+{
+  "description": "Five days, five cuisines: meals shouldn't repeat",
+  "request": {
+    "start_location": "Times Square, New York, NY",
+    "start_date": "2027-01-06",
+    "duration_days": 5,
+    "members": [
+      {
+        "name": "A",
+        "budget_cap_usd": 400,
+        "interests": [
+          "food",
+          "museums"
+        ],
+        "cuisines": [
+          "thai",
+          "pizza"
+        ]
+      },
+      {
+        "name": "B",
+        "budget_cap_usd": 350,
+        "interests": [
+          "cafes",
+          "nature"
+        ],
+        "cuisines": [
+          "chinese",
+          "mexican"
+        ]
+      },
+      {
+        "name": "C",
+        "budget_cap_usd": 300,
+        "interests": [
+          "shopping"
+        ],
+        "cuisines": [
+          "indian"
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "days": 5,
+    "min_stops_per_day": 3
+  }
+}

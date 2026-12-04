@@ -1,0 +1,33 @@
+{
+  "description": "Veto typed in everyday words ('no bars or clubs') instead of the app's tag name",
+  "request": {
+    "start_location": "Union Square, New York, NY",
+    "start_date": "2027-01-08",
+    "duration_days": 1,
+    "day_end": "23:00",
+    "members": [
+      {
+        "name": "Alex",
+        "budget_cap_usd": 120,
+        "interests": [
+          "nightlife",
+          "food"
+        ]
+      },
+      {
+        "name": "Jo",
+        "budget_cap_usd": 120,
+        "interests": [
+          "food",
+          "cafes"
+        ],
+        "veto": "no bars or clubs"
+      }
+    ]
+  },
+  "expect": {
+    "no_stops_tagged": [
+      "nightlife"
+    ]
+  }
+}

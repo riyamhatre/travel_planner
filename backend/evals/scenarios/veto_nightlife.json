@@ -1,0 +1,42 @@
+{
+  "description": "One member likes bars, another vetoes them: no bars at all",
+  "request": {
+    "start_location": "Union Square, New York, NY",
+    "start_date": "2027-01-08",
+    "duration_days": 1,
+    "day_end": "23:00",
+    "members": [
+      {
+        "name": "Alex",
+        "budget_cap_usd": 120,
+        "interests": [
+          "nightlife",
+          "entertainment",
+          "food"
+        ]
+      },
+      {
+        "name": "Jo",
+        "budget_cap_usd": 120,
+        "interests": [
+          "food",
+          "cafes"
+        ],
+        "veto": "no nightlife"
+      }
+    ]
+  },
+  "votes": [
+    {
+      "member": "Alex",
+      "item": "bushwick",
+      "action": "like"
+    }
+  ],
+  "expect": {
+    "no_stops_tagged": [
+      "nightlife"
+    ],
+    "min_stops_per_day": 3
+  }
+}

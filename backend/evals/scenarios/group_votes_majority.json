@@ -1,0 +1,85 @@
+{
+  "description": "Four people: three like Harlem, three dislike Astoria (one likes it)",
+  "request": {
+    "start_location": "Columbia University, New York, NY",
+    "start_date": "2027-01-09",
+    "duration_days": 2,
+    "members": [
+      {
+        "name": "A",
+        "budget_cap_usd": 120,
+        "interests": [
+          "food"
+        ]
+      },
+      {
+        "name": "B",
+        "budget_cap_usd": 120,
+        "interests": [
+          "entertainment"
+        ]
+      },
+      {
+        "name": "C",
+        "budget_cap_usd": 120,
+        "interests": [
+          "museums",
+          "cafes"
+        ]
+      },
+      {
+        "name": "D",
+        "budget_cap_usd": 120,
+        "interests": [
+          "food",
+          "nature"
+        ]
+      }
+    ]
+  },
+  "votes": [
+    {
+      "member": "A",
+      "item": "harlem",
+      "action": "like"
+    },
+    {
+      "member": "B",
+      "item": "harlem",
+      "action": "like"
+    },
+    {
+      "member": "C",
+      "item": "harlem",
+      "action": "like"
+    },
+    {
+      "member": "A",
+      "item": "astoria",
+      "action": "dislike"
+    },
+    {
+      "member": "B",
+      "item": "astoria",
+      "action": "dislike"
+    },
+    {
+      "member": "C",
+      "item": "astoria",
+      "action": "dislike"
+    },
+    {
+      "member": "D",
+      "item": "astoria",
+      "action": "like"
+    }
+  ],
+  "expect": {
+    "days_in": [
+      "harlem"
+    ],
+    "days_not_in": [
+      "astoria"
+    ]
+  }
+}

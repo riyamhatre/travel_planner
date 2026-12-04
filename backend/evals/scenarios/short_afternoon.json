@@ -1,0 +1,23 @@
+{
+  "description": "Only 1pm to 5pm: everything must fit the window",
+  "request": {
+    "start_location": "Union Square, New York, NY",
+    "start_date": "2027-01-09",
+    "duration_days": 1,
+    "day_start": "13:00",
+    "day_end": "17:00",
+    "members": [
+      {
+        "name": "A",
+        "budget_cap_usd": 60,
+        "interests": [
+          "cafes",
+          "shopping"
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "min_stops_per_day": 1
+  }
+}

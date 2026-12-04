@@ -1,0 +1,52 @@
+{
+  "description": "Two members like Williamsburg, one vetoes it by name",
+  "request": {
+    "start_location": "Union Square, New York, NY",
+    "start_date": "2027-01-09",
+    "duration_days": 2,
+    "members": [
+      {
+        "name": "Mia",
+        "budget_cap_usd": 100,
+        "interests": [
+          "food",
+          "shopping"
+        ]
+      },
+      {
+        "name": "Leo",
+        "budget_cap_usd": 100,
+        "interests": [
+          "food",
+          "cafes"
+        ]
+      },
+      {
+        "name": "Kai",
+        "budget_cap_usd": 100,
+        "interests": [
+          "museums"
+        ],
+        "veto": "not Williamsburg please"
+      }
+    ]
+  },
+  "votes": [
+    {
+      "member": "Mia",
+      "item": "williamsburg",
+      "action": "like"
+    },
+    {
+      "member": "Leo",
+      "item": "williamsburg",
+      "action": "like"
+    }
+  ],
+  "expect": {
+    "days_not_in": [
+      "williamsburg"
+    ],
+    "days": 2
+  }
+}

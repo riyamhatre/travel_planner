@@ -1,0 +1,56 @@
+{
+  "description": "Six people with different single interests: nobody should be ignored",
+  "request": {
+    "start_location": "Grand Central, New York, NY",
+    "start_date": "2027-01-09",
+    "duration_days": 2,
+    "members": [
+      {
+        "name": "Food",
+        "budget_cap_usd": 150,
+        "interests": [
+          "food"
+        ]
+      },
+      {
+        "name": "Cafe",
+        "budget_cap_usd": 120,
+        "interests": [
+          "cafes"
+        ]
+      },
+      {
+        "name": "Park",
+        "budget_cap_usd": 90,
+        "interests": [
+          "nature"
+        ]
+      },
+      {
+        "name": "Art",
+        "budget_cap_usd": 130,
+        "interests": [
+          "museums"
+        ]
+      },
+      {
+        "name": "Shop",
+        "budget_cap_usd": 140,
+        "interests": [
+          "shopping"
+        ]
+      },
+      {
+        "name": "Fun",
+        "budget_cap_usd": 110,
+        "interests": [
+          "entertainment"
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "days": 2,
+    "min_stops_per_day": 3
+  }
+}

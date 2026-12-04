@@ -1,0 +1,55 @@
+{
+  "description": "A specific restaurant the group voted down stays out",
+  "live": false,
+  "request": {
+    "start_location": "Columbia University, New York, NY",
+    "start_date": "2027-01-09",
+    "duration_days": 1,
+    "members": [
+      {
+        "name": "A",
+        "budget_cap_usd": 120,
+        "interests": [
+          "food"
+        ],
+        "cuisines": [
+          "korean"
+        ]
+      },
+      {
+        "name": "B",
+        "budget_cap_usd": 120,
+        "interests": [
+          "food"
+        ]
+      }
+    ]
+  },
+  "votes": [
+    {
+      "member": "A",
+      "item": "harlem",
+      "action": "like"
+    },
+    {
+      "member": "A",
+      "kind": "place",
+      "item": "Harlem Korean Kitchen",
+      "action": "dislike"
+    },
+    {
+      "member": "B",
+      "kind": "place",
+      "item": "Harlem Korean Kitchen",
+      "action": "dislike"
+    }
+  ],
+  "expect": {
+    "must_not_include": [
+      "Harlem Korean Kitchen"
+    ],
+    "days_in": [
+      "harlem"
+    ]
+  }
+}

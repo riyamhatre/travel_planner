@@ -54,6 +54,39 @@ test:
     reports:
       junit: backend/report.xml
 
+# Itinerary evals on a fake NYC (no API keys, no cost). Exit 1 = a hard rule broke (blocks
+# build/deploy). Exit 2 = soft scores worse than evals/baseline.json or known issues: shown
+# as a warning, never blocks. The Markdown report is attached to the job.
+eval:
+  extends: .python
+  stage: test
+  script:
+    - python -m evals.run
+  allow_failure:
+    exit_codes: [2]
+  artifacts:
+    when: always
+    expose_as: "eval report"
+    paths: [backend/evals/reports/]
+
+# Same evals against the real APIs, plus the social-import accuracy eval. Costs a little,
+# so it's a button: press it before deploying prod. Warn-only. Needs these CI/CD variables:
+# OPENAI_API_KEY, GOOGLE_PLACES_API_KEY, GOOGLE_ROUTES_API_KEY (RAPIDAPI_KEY optional).
+eval-live:
+  extends: .python
+  stage: test
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+      when: manual
+  allow_failure: true
+  script:
+    - python -m evals.run --live
+    - python -m evals.imports
+  artifacts:
+    when: always
+    expose_as: "live eval report"
+    paths: [backend/evals/reports/]
+
 build:
   extends: .gcloud
   stage: build

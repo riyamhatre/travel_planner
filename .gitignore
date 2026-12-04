@@ -10,3 +10,6 @@ venv/
 *.tfstate.*
 terraform.tfvars
 .DS_Store
+
+# eval output
+backend/evals/reports/

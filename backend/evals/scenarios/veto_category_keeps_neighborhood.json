@@ -1,0 +1,19 @@
+{
+  "description": "'No bars' removes bars from the plan, not the whole West Village the group voted for",
+  "request": {
+    "start_location": "Union Square, New York, NY",
+    "start_date": "2027-01-09",
+    "duration_days": 1,
+    "day_end": "23:00",
+    "members": [
+      {"name": "Mia", "budget_cap_usd": 120, "interests": ["food", "shopping", "nightlife"]},
+      {"name": "Leo", "budget_cap_usd": 120, "interests": ["cafes", "food"]},
+      {"name": "Kai", "budget_cap_usd": 120, "interests": ["food"], "veto": "no bars"}
+    ]
+  },
+  "votes": [
+    {"member": "Mia", "item": "west-village", "action": "like"},
+    {"member": "Leo", "item": "west-village", "action": "like"}
+  ],
+  "expect": {"days_in": ["west-village"], "no_stops_tagged": ["nightlife"], "min_stops_per_day": 3}
+}

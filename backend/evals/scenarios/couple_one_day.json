@@ -1,0 +1,33 @@
+{
+  "description": "Two friends, one Saturday, food + museums + parks",
+  "request": {
+    "start_location": "Columbia University, New York, NY",
+    "start_date": "2027-01-09",
+    "duration_days": 1,
+    "members": [
+      {
+        "name": "Riya",
+        "budget_cap_usd": 90,
+        "interests": [
+          "food",
+          "museums"
+        ],
+        "cuisines": [
+          "thai"
+        ]
+      },
+      {
+        "name": "Sam",
+        "budget_cap_usd": 80,
+        "interests": [
+          "nature",
+          "cafes"
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "days": 1,
+    "min_stops_per_day": 3
+  }
+}

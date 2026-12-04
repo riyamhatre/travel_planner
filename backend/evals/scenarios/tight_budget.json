@@ -1,0 +1,37 @@
+{
+  "description": "Three people, one with a $25 cap, two days: the plan must fit the tightest budget",
+  "request": {
+    "start_location": "Times Square, New York, NY",
+    "start_date": "2027-01-09",
+    "duration_days": 2,
+    "members": [
+      {
+        "name": "Ana",
+        "budget_cap_usd": 150,
+        "interests": [
+          "food",
+          "shopping"
+        ]
+      },
+      {
+        "name": "Ben",
+        "budget_cap_usd": 25,
+        "interests": [
+          "nature",
+          "museums"
+        ]
+      },
+      {
+        "name": "Cy",
+        "budget_cap_usd": 100,
+        "interests": [
+          "cafes"
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "days": 2,
+    "min_stops_per_day": 2
+  }
+}

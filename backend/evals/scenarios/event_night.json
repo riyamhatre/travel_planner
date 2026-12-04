@@ -1,0 +1,42 @@
+{
+  "description": "A concert at 7:30pm in a liked neighborhood gets scheduled on time",
+  "live": false,
+  "request": {
+    "start_location": "Columbia University, New York, NY",
+    "start_date": "2027-01-09",
+    "duration_days": 1,
+    "day_end": "23:00",
+    "members": [
+      {
+        "name": "A",
+        "budget_cap_usd": 120,
+        "interests": [
+          "entertainment",
+          "food"
+        ]
+      }
+    ]
+  },
+  "votes": [
+    {
+      "member": "A",
+      "item": "harlem",
+      "action": "like"
+    }
+  ],
+  "world": {
+    "events": [
+      {
+        "name": "Jazz at the Fake Lounge",
+        "hood": "harlem",
+        "day_offset": 0,
+        "time": "19:30"
+      }
+    ]
+  },
+  "expect": {
+    "must_include": [
+      "Jazz at the Fake Lounge"
+    ]
+  }
+}

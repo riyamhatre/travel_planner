@@ -1,0 +1,35 @@
+{
+  "description": "Museum lovers on a Monday: nothing closed may be scheduled",
+  "request": {
+    "start_location": "Columbia University, New York, NY",
+    "start_date": "2027-01-04",
+    "duration_days": 2,
+    "members": [
+      {
+        "name": "Kim",
+        "budget_cap_usd": 150,
+        "interests": [
+          "museums"
+        ]
+      },
+      {
+        "name": "Lee",
+        "budget_cap_usd": 150,
+        "interests": [
+          "museums",
+          "cafes"
+        ]
+      }
+    ]
+  },
+  "votes": [
+    {
+      "member": "Kim",
+      "item": "upper-east-side",
+      "action": "like"
+    }
+  ],
+  "expect": {
+    "min_stops_per_day": 2
+  }
+}

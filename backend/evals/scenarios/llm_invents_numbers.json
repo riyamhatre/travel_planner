@@ -1,0 +1,27 @@
+{
+  "description": "The LLM keeps inventing prices: users must get the safe fallback summary",
+  "live": false,
+  "request": {
+    "start_location": "Times Square, New York, NY",
+    "start_date": "2027-01-09",
+    "duration_days": 1,
+    "members": [
+      {
+        "name": "A",
+        "budget_cap_usd": 100,
+        "interests": [
+          "food",
+          "museums"
+        ]
+      }
+    ]
+  },
+  "world": {
+    "llm_bad_drafts": 2
+  },
+  "expect": {
+    "warning_mentions": [
+      "Summary simplified"
+    ]
+  }
+}

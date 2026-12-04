@@ -1,0 +1,35 @@
+{
+  "description": "Veto 'no seafood' must not block all food (the word contains 'food')",
+  "request": {
+    "start_location": "Times Square, New York, NY",
+    "start_date": "2027-01-09",
+    "duration_days": 1,
+    "members": [
+      {
+        "name": "Ola",
+        "budget_cap_usd": 100,
+        "interests": [
+          "food",
+          "museums"
+        ],
+        "cuisines": [
+          "italian"
+        ]
+      },
+      {
+        "name": "Pat",
+        "budget_cap_usd": 100,
+        "interests": [
+          "food"
+        ],
+        "veto": "no seafood"
+      }
+    ]
+  },
+  "expect": {
+    "kinds_present": [
+      "food"
+    ],
+    "min_stops_per_day": 3
+  }
+}

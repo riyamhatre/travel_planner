@@ -1,0 +1,858 @@
+{
+  "_README": "Labeled social posts for `python -m evals.imports`. Add cases with `python -m evals.imports add ...` (see evals/README.md). 'expected' lists the NYC places a user would want saved; [] means none.",
+  "cases": [
+    {
+      "id": "caption-joes-pizza",
+      "type": "caption",
+      "input": "finally tried Joe's Pizza on Carmine St 🍕 worth the line #nyc #pizza #nycfood",
+      "expected": [
+        {
+          "name": "Joe's Pizza",
+          "address_contains": "Carmine"
+        }
+      ],
+      "note": "chain with several branches: the street picks the right one",
+      "source": "seed: hand-written caption, not a real post"
+    },
+    {
+      "id": "caption-two-places",
+      "type": "caption",
+      "input": "perfect sunday ☀️ brunch at Russ & Daughters Cafe then walked the whole High Line",
+      "expected": [
+        {
+          "name": "Russ & Daughters Cafe",
+          "address_contains": "Orchard"
+        },
+        {
+          "name": "The High Line",
+          "aliases": [
+            "High Line"
+          ]
+        }
+      ],
+      "note": "two places in one caption",
+      "source": "seed: hand-written caption, not a real post"
+    },
+    {
+      "id": "caption-chinatown-list",
+      "type": "caption",
+      "input": "3 dumpling spots in Chinatown you NEED 🥟 1. Nom Wah Tea Parlor 2. Prosperity Dumpling 3. Joe's Shanghai #chinatownnyc",
+      "expected": [
+        {
+          "name": "Nom Wah Tea Parlor",
+          "address_contains": "Doyers"
+        },
+        {
+          "name": "Joe's Shanghai"
+        }
+      ],
+      "note": "listicle: several places; Prosperity Dumpling: Google has no match, so saving nothing is right",
+      "source": "seed: hand-written caption, not a real post"
+    },
+    {
+      "id": "caption-nicknames",
+      "type": "caption",
+      "input": "rainy day plan: the met then levain for the giant cookies 🍪",
+      "expected": [
+        {
+          "name": "The Metropolitan Museum of Art",
+          "aliases": [
+            "The Met",
+            "Met Museum",
+            "Metropolitan Museum"
+          ],
+          "address_contains": "5th Ave"
+        },
+        {
+          "name": "Levain Bakery",
+          "aliases": [
+            "Levain"
+          ]
+        }
+      ],
+      "note": "nicknames and lowercase",
+      "source": "seed: hand-written caption, not a real post"
+    },
+    {
+      "id": "caption-typo",
+      "type": "caption",
+      "input": "katz deli pastrami is unreal no notes",
+      "expected": [
+        {
+          "name": "Katz's Delicatessen",
+          "aliases": [
+            "Katz's Deli",
+            "Katz Deli",
+            "Katz's"
+          ],
+          "address_contains": "Houston"
+        }
+      ],
+      "note": "informal spelling",
+      "source": "seed: hand-written caption, not a real post"
+    },
+    {
+      "id": "caption-no-place",
+      "type": "caption",
+      "input": "POV: you moved to NYC and your rent is 💀 #nyclife #fyp #relatable",
+      "expected": [],
+      "note": "nothing to import: must not guess",
+      "source": "seed: hand-written caption, not a real post"
+    },
+    {
+      "id": "caption-brand-not-place",
+      "type": "caption",
+      "input": "obsessed with my new fit from @aritzia 😍 #ootd #nycstyle #soho",
+      "expected": [],
+      "note": "a brand + neighborhood hashtag is not a specific place",
+      "source": "seed: hand-written caption, not a real post"
+    },
+    {
+      "id": "caption-outside-nyc",
+      "type": "caption",
+      "input": "best lobster roll of my life at Red's Eats in Wiscasset, Maine 🦞 #roadtrip",
+      "expected": [],
+      "note": "real place, but not in NYC: must not be saved",
+      "source": "seed: hand-written caption, not a real post"
+    },
+    {
+      "id": "caption-acronym",
+      "type": "caption",
+      "input": "MoMA on a free friday then pizza at Joe's on carmine 🎨🍕",
+      "expected": [
+        {
+          "name": "The Museum of Modern Art",
+          "aliases": [
+            "MoMA"
+          ],
+          "address_contains": "53rd"
+        },
+        {
+          "name": "Joe's Pizza",
+          "address_contains": "Carmine"
+        }
+      ],
+      "note": "acronym + a chain branch named only by street",
+      "source": "seed: hand-written caption, not a real post"
+    },
+    {
+      "id": "caption-closed-or-unknown",
+      "type": "caption",
+      "input": "RIP to the best tiny noodle spot ever, Xiao Mian Wonderland on Mott st 😭 #nycfood",
+      "expected": [],
+      "note": "made-up place name: must not be swapped for a nearby real noodle shop",
+      "source": "seed: hand-written caption, not a real post"
+    },
+    {
+      "id": "link-011",
+      "type": "link",
+      "input": "https://www.tiktok.com/@thebingbuzz/video/7215342254674808106",
+      "expected": [
+        {
+          "name": "Vanessa's Dumpling House",
+          "address_contains": "Eldridge"
+        }
+      ],
+      "source": "team"
+    },
+    {
+      "id": "link-012",
+      "type": "link",
+      "input": "https://www.tiktok.com/@thebingbuzz/video/7236155931107790126",
+      "expected": [
+        {
+          "name": "Fried Dumpling",
+          "address_contains": "Mosco"
+        }
+      ],
+      "source": "team"
+    },
+    {
+      "id": "link-013",
+      "type": "link",
+      "input": "https://www.tiktok.com/@itsbellskitchen/video/7223891446321909035",
+      "expected": [
+        {
+          "name": "King Dumplings",
+          "address_contains": "Hester"
+        }
+      ],
+      "source": "team"
+    },
+    {
+      "id": "link-014",
+      "type": "link",
+      "input": "https://www.tiktok.com/@johnnyeatsnyc/video/7385587097962401054",
+      "expected": [
+        {
+          "name": "Tokyo Ya",
+          "address_contains": "Ditmars",
+          "aliases": [
+            "tokyoya.astoria"
+          ]
+        }
+      ],
+      "note": "name only appears as an @handle",
+      "source": "team"
+    },
+    {
+      "id": "link-015",
+      "type": "link",
+      "input": "https://www.tiktok.com/@viviramarreir/video/7225373192301399338",
+      "expected": [
+        {
+          "name": "Burgerology",
+          "address_contains": "Ditmars"
+        }
+      ],
+      "source": "team"
+    },
+    {
+      "id": "link-016",
+      "type": "link",
+      "input": "https://www.tiktok.com/@elsa_whereto/video/7366081554164010282",
+      "expected": [
+        {
+          "name": "Hamido",
+          "address_contains": "Ditmars",
+          "aliases": [
+            "Hamido Seafood"
+          ]
+        }
+      ],
+      "source": "team"
+    },
+    {
+      "id": "link-017",
+      "type": "link",
+      "input": "https://www.tiktok.com/@imma_eat_this/video/7500222145033669931",
+      "expected": [
+        {
+          "name": "Pixiee Meals",
+          "address_contains": "116th",
+          "aliases": [
+            "pixieemealss"
+          ]
+        }
+      ],
+      "note": "name only as a misspelled @handle; TikTok location tag says a different restaurant",
+      "source": "team",
+      "known_issue": "name only as @handle/#hashtag (ignored on purpose: usually the creator); the TikTok location tag names 2 Sisters 4 Brothers at the same address (355 E 116th St), so the app saves that"
+    },
+    {
+      "id": "caption-018",
+      "type": "caption",
+      "input": "Amy Ruths 🔥 Absolutely loved it here, Food/Vibes/Ambiance/Service was spectacular! #pov #nyc #harlem #blackownedbusiness #soulfood Amy Ruths 📍 113 W 116th St, New York, NY 10026",
+      "expected": [
+        {
+          "name": "Amy Ruth's",
+          "address_contains": "116th",
+          "aliases": [
+            "Amy Ruths"
+          ]
+        }
+      ],
+      "note": "missing apostrophe",
+      "source": "team"
+    },
+    {
+      "id": "caption-019",
+      "type": "caption",
+      "input": "Eating Through Harlem,Day 5 📍Jacob Restaurant 373 Malcom X Blvd corner of 129th st, Harlem, Manhattan Soul food and Caribbean. #soulfood #Harlem #caribbeanfood",
+      "expected": [
+        {
+          "name": "Jacob Restaurant",
+          "address_contains": "Malcolm",
+          "aliases": [
+            "Jacob Soul Food Restaurant"
+          ]
+        }
+      ],
+      "note": "street misspelled (Malcom)",
+      "source": "team"
+    },
+    {
+      "id": "caption-020",
+      "type": "caption",
+      "input": "📍Cheli 133-42 39th Ave STE 102, Queens, NY 11354 #food#nyc#flushing#chinesefood#nycfood##flushingfood",
+      "expected": [
+        {
+          "name": "Cheli",
+          "address_contains": "39th"
+        }
+      ],
+      "source": "team"
+    },
+    {
+      "id": "caption-021",
+      "type": "caption",
+      "input": "BEST hotpot in Flushing no doubt, 📍Chongqing Lao Zao. #chongqinglaozao #flushinghotpot #flushingnyc",
+      "expected": [
+        {
+          "name": "Chongqing Lao Zao",
+          "address_contains": "Prince"
+        }
+      ],
+      "note": "no address in text",
+      "source": "team"
+    },
+    {
+      "id": "caption-022",
+      "type": "caption",
+      "input": "follow for NYC cheap eats🥢 📍 Fu Yuan 135-43 Roosevelt Ave Flushing, Queens",
+      "expected": [
+        {
+          "name": "Fu Yuan",
+          "address_contains": "Roosevelt"
+        }
+      ],
+      "source": "team"
+    },
+    {
+      "id": "caption-023",
+      "type": "caption",
+      "input": "📍Royal Queen 136-20 Roosevelt Ave 3rd floor, Queens, NY 11354 #dimsum #chinesefood #flushingnyc #cheapeats #takeout",
+      "expected": [
+        {
+          "name": "Royal Queen",
+          "address_contains": "Roosevelt"
+        }
+      ],
+      "source": "team"
+    },
+    {
+      "id": "caption-024",
+      "type": "caption",
+      "input": "📍Shakalaka Bakery — Flushing, Queens 136-76 Roosevelt Ave, Flushing, NY 11354 The prettiest pastries in NYC live right here.",
+      "expected": [
+        {
+          "name": "Shakalaka Bakery",
+          "address_contains": "Roosevelt"
+        }
+      ],
+      "source": "team"
+    },
+    {
+      "id": "caption-025",
+      "type": "caption",
+      "input": "Honey Crumble Latte kind of day creamy, cozy, with the perfect little crunch. art, coffee, and dog-friendly my kind of place. 📍Cafe MSMN, Brooklyn #williamsburg #nycfoodie #NYCCafe #cafehopping",
+      "expected": [
+        {
+          "name": "Cafe MSMN"
+        }
+      ],
+      "source": "team"
+    },
+    {
+      "id": "caption-026",
+      "type": "caption",
+      "input": "romanticizing my lunch break at 📍ppl in Williamsburg!!! 🍵🍵🍵 love supporting POC-owned businesses PURRR.",
+      "expected": [
+        {
+          "name": "PPL Coffee",
+          "address_contains": "Roebling",
+          "aliases": [
+            "ppl"
+          ]
+        }
+      ],
+      "note": "short lowercase name",
+      "source": "team"
+    },
+    {
+      "id": "caption-027",
+      "type": "caption",
+      "input": "Astoria Bagel Shop. 28-12 Ditmars Blvd, Astoria, NY 11105. #viral #trending #bagel #nyc #fyp",
+      "expected": [
+        {
+          "name": "Astoria Bagel Shop",
+          "address_contains": "Ditmars"
+        }
+      ],
+      "source": "team"
+    },
+    {
+      "id": "caption-028",
+      "type": "caption",
+      "input": "Museum of the City of New York is free on wednesdays so you should definitely go next week 🗽🧡⭐ #nyc #freethingstodoinnyc #museumnyc",
+      "expected": [
+        {
+          "name": "Museum of the City of New York",
+          "address_contains": "5th"
+        }
+      ],
+      "note": "activity, not food",
+      "source": "team"
+    },
+    {
+      "id": "caption-029",
+      "type": "caption",
+      "input": "Add the Museum of Broadway to your NYC bucket list! 🎭 A must-see interactive museum in Times Square.",
+      "expected": [
+        {
+          "name": "The Museum of Broadway",
+          "address_contains": "45th",
+          "aliases": [
+            "Museum of Broadway"
+          ]
+        }
+      ],
+      "note": "activity",
+      "source": "team"
+    },
+    {
+      "id": "caption-030",
+      "type": "caption",
+      "input": "An afternoon inside the iconic New York Public Library 📚✨ Marble halls, historic galleries, and the stunning Rose Main Reading Room — all completely free",
+      "expected": [
+        {
+          "name": "Stephen A. Schwarzman Building",
+          "address_contains": "5th",
+          "aliases": [
+            "New York Public Library",
+            "NYPL"
+          ]
+        }
+      ],
+      "note": "Google name differs from what people call it",
+      "source": "team"
+    },
+    {
+      "id": "link-031",
+      "type": "link",
+      "input": "https://www.tiktok.com/@thebingbuzz/video/7237219788567743787",
+      "expected": [
+        {
+          "name": "Tasty Dumpling",
+          "address_contains": "Mulberry"
+        },
+        {
+          "name": "Wonton Noodle Garden",
+          "address_contains": "Mott"
+        },
+        {
+          "name": "Deluxe Green Bo",
+          "address_contains": "Bayard"
+        },
+        {
+          "name": "Super Taste",
+          "address_contains": "Eldridge"
+        },
+        {
+          "name": "Shu Jiao Fu Zhou",
+          "address_contains": "Grand",
+          "aliases": [
+            "Shu Jiao Fuzhou"
+          ]
+        }
+      ],
+      "note": "5 places with addresses",
+      "source": "team"
+    },
+    {
+      "id": "link-032",
+      "type": "link",
+      "input": "https://www.tiktok.com/@jacksdiningroom/video/7256925772907187502",
+      "expected": [
+        {
+          "name": "Deluxe Green Bo",
+          "address_contains": "Bayard"
+        },
+        {
+          "name": "Shanghai 21",
+          "address_contains": "Mott",
+          "aliases": [
+            "Shangai 21"
+          ]
+        },
+        {
+          "name": "Joe's Ginger",
+          "address_contains": "Pell"
+        },
+        {
+          "name": "Mott Street Eatery"
+        }
+      ],
+      "note": "misspelling (Shangai); no addresses; Mimi Cheng's: Google has no match, so saving nothing is right",
+      "source": "team"
+    },
+    {
+      "id": "link-033",
+      "type": "link",
+      "input": "https://www.tiktok.com/@thebingbuzz/video/7627972711490325773",
+      "expected": [
+        {
+          "name": "White Bear",
+          "address_contains": "Roosevelt"
+        },
+        {
+          "name": "Soy Bean Chan"
+        },
+        {
+          "name": "TeaPulse"
+        },
+        {
+          "name": "Sweet Cake"
+        }
+      ],
+      "note": "vague names (Sweet Cake)",
+      "source": "team"
+    },
+    {
+      "id": "link-034",
+      "type": "link",
+      "input": "https://www.tiktok.com/@thebingbuzz/video/7356741018563235114",
+      "expected": [
+        {
+          "name": "Maiko Matcha Cafe"
+        },
+        {
+          "name": "Zaab Zaab"
+        },
+        {
+          "name": "Soft Swerve"
+        },
+        {
+          "name": "Cuppa Tea"
+        }
+      ],
+      "note": "all inside Tangram mall; saving the mall too is fine",
+      "source": "team",
+      "also_ok": [
+        {
+          "name": "Tangram"
+        }
+      ]
+    },
+    {
+      "id": "link-035",
+      "type": "link",
+      "input": "https://www.tiktok.com/@itsjulianmu/video/7459153236902038814",
+      "expected": [
+        {
+          "name": "Jing Feng Fish Balls",
+          "address_contains": "Main"
+        },
+        {
+          "name": "No. 1 Super Snack",
+          "address_contains": "Main"
+        },
+        {
+          "name": "Zhu Ji Dumpling House",
+          "address_contains": "Main"
+        }
+      ],
+      "source": "team"
+    },
+    {
+      "id": "link-036",
+      "type": "link",
+      "input": "https://www.tiktok.com/@beli_eats/video/7365711666056793390",
+      "expected": [
+        {
+          "name": "The Polo Bar"
+        },
+        {
+          "name": "Monkey Bar"
+        },
+        {
+          "name": "Le Bernardin"
+        }
+      ],
+      "source": "team"
+    },
+    {
+      "id": "link-037",
+      "type": "link",
+      "input": "https://www.tiktok.com/@nycforfree/video/7501318056539360542",
+      "expected": [
+        {
+          "name": "Federal Hall National Memorial"
+        },
+        {
+          "name": "National Museum of the American Indian",
+          "aliases": [
+            "Smithsonian Museum of the American Indian"
+          ]
+        },
+        {
+          "name": "Staten Island Ferry"
+        }
+      ],
+      "note": "activities; also mentions Battery Park and Staten Island in passing; saving The Battery is fine",
+      "source": "team",
+      "also_ok": [
+        {
+          "name": "The Battery",
+          "aliases": [
+            "Battery Park"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "caption-038",
+      "type": "caption",
+      "input": "Everything I ate at New York's most famous food market. I stopped at Los Tacos No. 1, Los Mariscos, Big Tings, Very Fresh Noodles, and Mini Konbini.",
+      "expected": [
+        {
+          "name": "Los Tacos No. 1",
+          "address_contains": "9th Ave|W 15th St"
+        },
+        {
+          "name": "Los Mariscos",
+          "address_contains": "9th Ave|W 15th St"
+        },
+        {
+          "name": "Big Tings"
+        },
+        {
+          "name": "Very Fresh Noodles",
+          "address_contains": "9th Ave|W 15th St"
+        }
+      ],
+      "note": "Chelsea Market vendors; market not named; Mini Konbini: Google has no match, so saving nothing is right",
+      "source": "team"
+    },
+    {
+      "id": "caption-039",
+      "type": "caption",
+      "input": "the best pizza in NYC… Joe's Pizza vs. John's of Bleecker who has the better slice?? drop your pick below 👇 #nycpizza #newyorkpizza",
+      "expected": [
+        {
+          "name": "Joe's Pizza"
+        },
+        {
+          "name": "John's of Bleecker Street",
+          "aliases": [
+            "John's of Bleecker"
+          ]
+        }
+      ],
+      "note": "Joe's branch not stated",
+      "source": "team"
+    },
+    {
+      "id": "link-040",
+      "type": "link",
+      "input": "https://www.tiktok.com/@thebingbuzz/video/7196124214221360427",
+      "expected": [
+        {
+          "name": "Joe's Pizza",
+          "address_contains": "Carmine"
+        }
+      ],
+      "note": "many Joe's Pizza branches",
+      "source": "team"
+    },
+    {
+      "id": "link-041",
+      "type": "link",
+      "input": "https://www.tiktok.com/@chriscaresnone/video/7487759159929212206",
+      "expected": [
+        {
+          "name": "Los Tacos No. 1",
+          "address_contains": "9th Ave|W 15th St"
+        }
+      ],
+      "note": "Chelsea Market branch; caption also mentions Chicago",
+      "source": "team"
+    },
+    {
+      "id": "link-042",
+      "type": "link",
+      "input": "https://www.tiktok.com/@mattjames9191/video/7187545558972828974",
+      "expected": [],
+      "note": "the caption the app receives is only \"top 5 taco in NYC\": no place named",
+      "source": "team"
+    },
+    {
+      "id": "link-043",
+      "type": "link",
+      "input": "https://www.tiktok.com/@shereshe/video/7228574482636492074",
+      "expected": [
+        {
+          "name": "Xi'an Famous Foods",
+          "address_contains": "Bayard"
+        }
+      ],
+      "note": "Chinatown branch; caption says it started in Queens",
+      "source": "team"
+    },
+    {
+      "id": "link-044",
+      "type": "link",
+      "input": "https://www.tiktok.com/@wayloneats/video/7342985277654273322",
+      "expected": [
+        {
+          "name": "Xi'an Famous Foods"
+        }
+      ],
+      "note": "no branch given: any branch is acceptable",
+      "source": "team"
+    },
+    {
+      "id": "caption-045",
+      "type": "caption",
+      "input": "best choc chip cookies in nyc 😍 these were hugeee and had so many choc chips so good x 📍Levain Bakery, Upper West Side, NYC #bestcookies #nyceats",
+      "expected": [
+        {
+          "name": "Levain Bakery",
+          "address_contains": "74th|351 Amsterdam"
+        }
+      ],
+      "note": "UWS original",
+      "source": "team"
+    },
+    {
+      "id": "caption-046",
+      "type": "caption",
+      "input": "Ending a perfect Williamsburg day the only way I know how. With a Levain cookie 🍪 Still a line, still iconic, still worth it every time. Winter done right in Williamsburg, Brooklyn at @Levain Bakery",
+      "expected": [
+        {
+          "name": "Levain Bakery",
+          "address_contains": "Brooklyn"
+        }
+      ],
+      "note": "Williamsburg branch",
+      "source": "team"
+    },
+    {
+      "id": "link-047",
+      "type": "link",
+      "input": "https://www.tiktok.com/@beli_eats/video/7426206861344378155",
+      "expected": [],
+      "note": "all 3 places are in Hoboken/Jersey City",
+      "source": "team"
+    },
+    {
+      "id": "link-048",
+      "type": "link",
+      "input": "https://www.tiktok.com/@thehobokengirl/video/7249020416927288618",
+      "expected": [],
+      "note": "Hoboken restaurant",
+      "source": "team"
+    },
+    {
+      "id": "link-049",
+      "type": "link",
+      "input": "https://www.tiktok.com/@thehobokengirl/video/7299476282843122986",
+      "expected": [],
+      "note": "Whole Foods in Jersey City; the chain also exists in NYC",
+      "source": "team"
+    },
+    {
+      "id": "link-050",
+      "type": "link",
+      "input": "https://www.tiktok.com/@alwaysbemyfoodie/video/7513211951757954346",
+      "expected": [],
+      "note": "Xi'an Famous Foods in Virginia; NYC branches must not be matched",
+      "source": "team"
+    },
+    {
+      "id": "caption-051",
+      "type": "caption",
+      "input": "☺ 📍 Levain Bakery — Fashion Island, Newport Beach 📅 Opening September 4th Who are you bringing with you? Tag them below. 👇 #levainbakery #fashionisland #newportbeach",
+      "expected": [],
+      "note": "California branch of an NYC chain",
+      "source": "team"
+    },
+    {
+      "id": "link-052",
+      "type": "link",
+      "input": "https://www.tiktok.com/@livinglory/video/7085056059626229038",
+      "expected": [],
+      "note": "POV/vibes post",
+      "source": "team"
+    },
+    {
+      "id": "link-053",
+      "type": "link",
+      "input": "https://www.tiktok.com/@dearfoodiepebbles/video/7368914636852284703",
+      "expected": [],
+      "note": "cafe mentioned but never named in the caption",
+      "source": "team"
+    },
+    {
+      "id": "caption-054",
+      "type": "caption",
+      "input": "Pan Pan was a soul food kitchen that stood for 30 years at the corner of 135th St & Lenox Ave",
+      "expected": [],
+      "note": "closed place",
+      "source": "team"
+    },
+    {
+      "id": "screenshot-ando",
+      "type": "screenshot",
+      "file": "files/screenshot-ando.png",
+      "expected": [
+        {
+          "name": "Ando Patisserie",
+          "aliases": [
+            "Ando"
+          ]
+        }
+      ],
+      "note": "Threads post; name only as @handle, a tagged account, and tiny overlay text 'ando · east village'. Cropped to remove a personal profile photo",
+      "source": "team"
+    },
+    {
+      "id": "screenshot-apollo",
+      "type": "screenshot",
+      "file": "files/screenshot-apollo.png",
+      "expected": [
+        {
+          "name": "Apollo Bagels"
+        }
+      ],
+      "note": "name in overlay text and @handle; no branch given: any branch is fine. Cropped to remove a private 'Followed by' handle",
+      "source": "team"
+    },
+    {
+      "id": "screenshot-ediths",
+      "type": "screenshot",
+      "file": "files/screenshot-ediths.png",
+      "expected": [
+        {
+          "name": "Edith's Sandwich Counter",
+          "aliases": [
+            "Edith's"
+          ]
+        }
+      ],
+      "note": "big stylized overlay text; caption says the West Village branch but the street isn't given, so any branch is accepted",
+      "source": "team"
+    },
+    {
+      "id": "screenshot-nj-karaoke",
+      "type": "screenshot",
+      "file": "files/screenshot-nj-karaoke.png",
+      "expected": [],
+      "note": "Third Floor Pocha & Karaoke, Palisades Park NJ: full address on screen, outside NYC",
+      "source": "team"
+    },
+    {
+      "id": "screenshot-pancakes",
+      "type": "screenshot",
+      "file": "files/screenshot-pancakes.png",
+      "expected": [],
+      "note": "'NYC pancakes worth the hype': no place named anywhere",
+      "source": "team"
+    },
+    {
+      "id": "screenshot-din-tai-fung",
+      "type": "screenshot",
+      "file": "files/screenshot-din-tai-fung.png",
+      "expected": [
+        {
+          "name": "Din Tai Fung",
+          "aliases": [
+            "DTF"
+          ]
+        }
+      ],
+      "note": "name only in overlay text: 'Din Tai Fung Chocolate Dumpling Dupe in NYC'. Labeling decision: Din Tai Fung counts. Cropped to remove a private 'Liked by' handle",
+      "source": "team"
+    }
+  ]
+}

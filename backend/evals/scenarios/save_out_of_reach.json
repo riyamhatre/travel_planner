@@ -1,0 +1,52 @@
+{
+  "description": "A saved place beyond the travel limit is left out AND explained",
+  "live": false,
+  "request": {
+    "start_location": "Columbia University, New York, NY",
+    "start_date": "2027-01-09",
+    "duration_days": 1,
+    "max_travel_min": 35,
+    "members": [
+      {
+        "name": "Riya",
+        "budget_cap_usd": 100,
+        "interests": [
+          "food",
+          "museums"
+        ]
+      }
+    ]
+  },
+  "world": {
+    "places": [
+      {
+        "name": "Boardwalk Clam Bar",
+        "hood": "coney-island",
+        "types": [
+          "seafood_restaurant",
+          "restaurant",
+          "food"
+        ],
+        "price_level": 2,
+        "hours": {
+          "open": "11:00",
+          "close": "22:00"
+        }
+      }
+    ]
+  },
+  "saves": [
+    {
+      "name": "Boardwalk Clam Bar",
+      "area": "Coney Island"
+    }
+  ],
+  "expect": {
+    "must_not_include": [
+      "Boardwalk Clam Bar"
+    ],
+    "warning_mentions": [
+      "Boardwalk Clam Bar"
+    ]
+  }
+}
