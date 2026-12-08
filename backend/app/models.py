@@ -10,7 +10,7 @@ from datetime import UTC, date, datetime, time
 from enum import StrEnum
 from typing import Any, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 
 # ---------------------------------------------------------------------------
@@ -39,12 +39,20 @@ class Interest(StrEnum):
     nightlife = "nightlife"
 
 
+NO_PICKS = {"food", "cafes", "nature", "shopping"}  # nobody picked anything: an easy, mostly free mix
+
+
 class Member(BaseModel):
     name: str = Field(min_length=1, max_length=40)
     budget_cap_usd: float = Field(gt=0)
     interests: list[Interest] = Field(default_factory=list)
     cuisines: list[str] = Field(default_factory=list)  # e.g. ["thai", "pizza"]
     veto: str | None = None  # free text, e.g. "no clubs"
+
+    @field_validator("name", mode="before")
+    @classmethod
+    def _tidy_name(cls, v: Any) -> Any:
+        return " ".join(v.split()) if isinstance(v, str) else v  # " Alex " and "Alex" are the same name
 
 
 class TripRequest(BaseModel):
@@ -54,7 +62,6 @@ class TripRequest(BaseModel):
     day_start: time = time(10, 0)
     day_end: time = time(21, 0)
     max_travel_min: int = Field(45, ge=10, le=120)  # per leg, door to door
-    group_size: int = Field(2, ge=1, le=20)
     max_price_level: int = Field(2, ge=1, le=4)  # Google price level: 1 = $, 4 = $$$$
     members: list[Member] = Field(min_length=1)  # members[0] is the organizer
 
@@ -65,7 +72,7 @@ class TripRequest(BaseModel):
 
     @property
     def interests(self) -> set[str]:
-        return {i.value for m in self.members for i in m.interests} or {"food", "museums"}
+        return {i.value for m in self.members for i in m.interests} or NO_PICKS
 
     @property
     def cuisines(self) -> list[str]:
@@ -97,6 +104,8 @@ class Neighborhood(BaseModel):
     lng: float | None = None
     travel_min: int | None = None  # from start location, Google Routes
     lines: list[SubwayLine] = Field(default_factory=list)
+    photo_name: str | None = None  # Google photo reference, served by /trips/{id}/photo
+    photo_credit: str | None = None
     score: float = 0.0
     facts: list[Fact] = Field(default_factory=list)
 
@@ -125,6 +134,10 @@ class Candidate(BaseModel):
     fixed_start: datetime | None = None  # events happen at a set time
     rating: float | None = None
     description: str | None = None
+    description_source: str | None = None  # Google requires "Summarized with Gemini" next to its AI summaries
+    photo_name: str | None = None  # Google photo reference, served by /trips/{id}/photo
+    photo_credit: str | None = None  # the photographer, which Google requires us to show
+    photo_url: str | None = None  # events: a direct image link
     ticket_url: str | None = None
     score: float = 0.0
     required: bool = False
@@ -137,6 +150,7 @@ class Swipe(BaseModel):
     kind: Literal["destination", "place", "event"]
     action: Literal["like", "dislike", "save"]
     name: str | None = None
+    features: list[str] = Field(default_factory=list)  # what the vote says about taste; set by the server
 
 
 # ---------------------------------------------------------------------------
@@ -188,6 +202,17 @@ class CostBreakdown(BaseModel):
         return round(self.transit + self.food + self.activities + self.events, 2)
 
 
+class MemberMatch(BaseModel):
+    """Which of a person's interests made the plan."""
+    got: list[str] = Field(default_factory=list)
+    missed: list[str] = Field(default_factory=list)
+
+    @property
+    def share(self) -> float:
+        total = len(self.got) + len(self.missed)
+        return len(self.got) / total if total else 1.0
+
+
 class Itinerary(BaseModel):
     title: str
     narrative: str = ""
@@ -196,8 +221,11 @@ class Itinerary(BaseModel):
     total_cost_per_person_usd: float
     budget_per_person_usd: float
     member_fit: dict[str, float] = Field(default_factory=dict)  # name -> 0..1
+    matches: dict[str, MemberMatch] = Field(default_factory=dict)  # name -> interests in the plan
+    plans_compared: int = 1  # different drafts the fair planner chose from
     warnings: list[str] = Field(default_factory=list)
     facts: list[Fact] = Field(default_factory=list)
+    built_at: datetime = Field(default_factory=lambda: datetime.now(UTC))  # lets open pages spot a newer plan
 
 
 class VerificationResult(BaseModel):

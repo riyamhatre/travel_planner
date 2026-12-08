@@ -4,6 +4,7 @@ from __future__ import annotations
 import re
 from collections import Counter
 
+from . import taste as tastes
 from .models import Candidate, Neighborhood, Swipe, TripRequest
 
 SAVED_BONUS = 1.5  # someone imported this from social media
@@ -83,7 +84,9 @@ def score_neighborhood(n: Neighborhood, req: TripRequest, tally: dict[str, Count
     return round(score + vote_score(tally.get(n.id)), 3)
 
 
-def score_candidate(c: Candidate, req: TripRequest, tally: dict[str, Counter], saved_ids: set[str]) -> float:
+def score_candidate(
+    c: Candidate, req: TripRequest, tally: dict[str, Counter], saved_ids: set[str], taste: tastes.Taste | None = None
+) -> float:
     if _vetoed(req, c.name, c.tags, c.cuisine):
         return VETO
     score = 0.0
@@ -98,16 +101,18 @@ def score_candidate(c: Candidate, req: TripRequest, tally: dict[str, Counter], s
         score += (c.rating - 4.0) * 0.5  # small nudge toward well-rated places
     if c.id in saved_ids:
         score += SAVED_BONUS
+    score += tastes.score(c, taste, len(req.members))
     return round(score + vote_score(tally.get(c.id)), 3)
 
 
 def member_fit(selected: list[Candidate], req: TripRequest) -> dict[str, float]:
-    """Share of the itinerary's stops that match each member's interests (0..1)."""
+    """Share of the itinerary's stops that match each member's interests (0..1).
+    Someone who picked nothing is happy with anything."""
     if not selected:
         return {m.name: 0.0 for m in req.members}
     out = {}
     for m in req.members:
         wanted = {i.value for i in m.interests}
-        hits = sum(1 for c in selected if c.tags & wanted)
+        hits = sum(1 for c in selected if c.tags & wanted or not wanted)
         out[m.name] = round(hits / len(selected), 2)
     return out

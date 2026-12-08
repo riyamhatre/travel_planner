@@ -28,6 +28,8 @@ FIELDS = ",".join(
         "places.rating",
         "places.userRatingCount",
         "places.editorialSummary",
+        "places.generativeSummary",
+        "places.photos",
         "places.regularOpeningHours",
         "places.googleMapsUri",
     ]
@@ -53,11 +55,22 @@ PRICE_LEVEL_USD = {
 # "assumed" with a warning. Checked in order (most specific first). Art galleries are
 # left out on purpose: most NYC galleries are free.
 TYPICAL_ADMISSION_USD = {
+    "performing_arts_theater": 60,
+    "observation_deck": 45,
     "amusement_park": 40,
+    "amusement_center": 40,
     "aquarium": 30,
+    "comedy_club": 25,
     "zoo": 25,
     "museum": 25,
+    "movie_theater": 20,
 }
+TYPICAL_TOUR_USD = 35  # guided tours: Google just calls them "tourist_attraction", so we go by name
+
+
+def _is_shop(primary: str | None) -> bool:
+    """By primary type only: museums with a gift shop also list "store"."""
+    return bool(primary) and (primary.endswith(("_store", "_market")) or primary in {"store", "market", "shopping_mall"})
 
 # Google restaurant types -> the cuisines users pick in the app. Other "<x>_restaurant"
 # types (greek, peruvian...) keep their own name, so variety checks still work.
@@ -126,6 +139,50 @@ async def search(
     return data.get("places", [])
 
 
+async def photo_uri(photo_name: str) -> str | None:
+    """Short-lived image link for a Google photo. Asked for by the server, so the API key
+    never reaches the browser. Each uncached call is billed as one Places photo."""
+    data = await fetch_json(
+        "GET",
+        f"https://places.googleapis.com/v1/{photo_name}/media",
+        params={"maxWidthPx": 800, "skipHttpRedirect": "true"},
+        headers={"X-Goog-Api-Key": get_settings().google_places_api_key},
+    )
+    return data.get("photoUri")
+
+
+def photo_of(p: dict) -> tuple[str | None, str | None]:
+    """(photo reference, photographer) of Google's first photo."""
+    photo = (p.get("photos") or [{}])[0]
+    credit = ", ".join(a["displayName"] for a in photo.get("authorAttributions") or [] if a.get("displayName"))
+    return photo.get("name"), credit or None
+
+
+def describe(p: dict) -> tuple[str | None, str | None]:
+    """(description, disclosure). Google's own editors first, then its AI summary, and only
+    then the bare category, which says very little ("Restaurant")."""
+    if text := (p.get("editorialSummary") or {}).get("text"):
+        return text, None
+    gen = p.get("generativeSummary") or {}
+    if text := (gen.get("overview") or {}).get("text"):
+        return text, (gen.get("disclosureText") or {}).get("text") or "Summarized with Gemini"
+    return (p.get("primaryTypeDisplayName") or {}).get("text"), None
+
+
+# Google sometimes answers "things to do" with buildings nobody visits for fun
+# ("One Vanderbilt", an office tower, next to the SUMMIT observatory inside it).
+_NOT_A_STOP = {
+    "business_center", "corporate_office", "coworking_space", "real_estate_agency", "apartment_building",
+    "apartment_complex", "condominium_complex", "housing_complex", "hotel", "lodging", "parking", "parking_lot",
+    "parking_garage", "gas_station",
+    "convenience_store", "grocery_store", "supermarket", "drugstore", "pharmacy",  # errands, not outings
+}
+
+
+def worth_a_stop(p: dict, kind: str) -> bool:
+    return kind != "activity" or p.get("primaryType") not in _NOT_A_STOP
+
+
 def _price(p: dict) -> tuple[float | None, str]:
     """Per-person cost and where it came from. Prefers Google's real price range."""
     pr = p.get("priceRange") or {}
@@ -167,16 +224,23 @@ def to_candidate(p: dict, kind: str, tags: set[str], neighborhood_id: str | None
 
     if cost is None and free_kind:
         cost, cost_src = 0.0, "Free public space (Google Places type)"
+    is_museum = re.search(r"\bmuseum\b", name, re.I)
+    if cost is None and kind == "activity" and _is_shop(p.get("primaryType")) and not is_museum:
+        cost, cost_src = 0.0, "Free to look around (Google Places type). Anything you buy is extra"
     typical = None
     if cost is None:
         typical = next((usd for t, usd in TYPICAL_ADMISSION_USD.items() if t in types), None)
         # Google sometimes files museums under other types (e.g. "Museum of Nostalgia" is a
         # toy_store). Reserving money that turns out unneeded is the safer mistake.
-        if typical is None and kind == "activity" and re.search(r"\bmuseum\b", name, re.I):
+        if typical is None and kind == "activity" and is_museum:
             typical = TYPICAL_ADMISSION_USD["museum"]
+        if typical is None and kind == "activity" and re.search(r"\btours?\b", name, re.I):
+            typical = TYPICAL_TOUR_USD
     if cost is not None:
         facts.append(Fact(key=f"place.{pid}.cost_usd", value=cost, source=cost_src, url=url))
 
+    description, description_source = describe(p)
+    photo_name, photo_credit = photo_of(p)
     return Candidate(
         id=pid,
         name=name,
@@ -193,7 +257,10 @@ def to_candidate(p: dict, kind: str, tags: set[str], neighborhood_id: str | None
         duration_hours=duration_h,
         open_periods=(p.get("regularOpeningHours") or {}).get("periods", []),
         rating=p.get("rating"),
-        description=(p.get("editorialSummary") or {}).get("text") or (p.get("primaryTypeDisplayName") or {}).get("text"),
+        description=description,
+        description_source=description_source,
+        photo_name=photo_name,
+        photo_credit=photo_credit,
         facts=facts,
     )
 

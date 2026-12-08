@@ -17,6 +17,7 @@ from pathlib import Path
 
 from .models import Candidate, Fact, Neighborhood, SubwayLine, TripRequest
 from .scoring import score_candidate, score_neighborhood
+from .taste import Taste
 from .tools import events, places, prices, routes
 
 log = logging.getLogger(__name__)
@@ -32,6 +33,7 @@ INTEREST_QUERIES: dict[str, tuple[str, str, float, bool]] = {
     "nightlife": ("bars", "nightlife", 1.5, True),
 }
 MEAL_HOURS = 1.25
+TIGHT_DAILY_BUDGET_USD = 150  # per person: below this, also look for the cheapest restaurants
 
 
 def load_neighborhoods() -> list[Neighborhood]:
@@ -44,6 +46,7 @@ async def _locate(n: Neighborhood) -> Neighborhood:
     if res:
         loc = res[0].get("location", {})
         n.lat, n.lng = loc.get("latitude"), loc.get("longitude")
+        n.photo_name, n.photo_credit = places.photo_of(res[0])
     return n
 
 
@@ -88,28 +91,31 @@ async def rank_neighborhoods(req: TripRequest, tally: dict[str, Counter]) -> lis
 async def discover_places(
     req: TripRequest, hood: Neighborhood, tally: dict[str, Counter], saved_ids: set[str],
     cuisines: list[str] | None = None,  # which cuisines to search here (default: first 3 picks)
+    taste: Taste | None = None,
 ) -> list[Candidate]:
     if hood.lat is None:
         hood = await _locate(hood)
     where = f"in {hood.name}, {hood.borough}, New York"
-    jobs: list[tuple[str, str, set[str], float, bool, str | None]] = []
+    jobs: list[tuple[str, str, set[str], float, int | None, str | None]] = []
 
     # Meals are always needed; cuisine picks shape the search
     picks = req.cuisines[:3] if cuisines is None else cuisines
     for cuisine in (picks or ["restaurants"]):
         q = "restaurants" if cuisine == "restaurants" else f"{cuisine} restaurants"
-        jobs.append((f"{q} {where}", "food", {"food"}, MEAL_HOURS, True, None if cuisine == "restaurants" else cuisine))
+        # Google's top 10 can all be pricey (Midtown: $50-90 each), so a tight budget also
+        # searches the cheapest level, or there is no lunch the group could afford
+        tight = req.budget_per_person_usd / req.duration_days < TIGHT_DAILY_BUDGET_USD
+        for level in sorted({req.max_price_level, 1} if tight else {req.max_price_level}, reverse=True):
+            jobs.append((f"{q} {where}", "food", {"food"}, MEAL_HOURS, level, None if cuisine == "restaurants" else cuisine))
     for interest in sorted(req.interests):  # sorted: same trip -> same plan, on every server
         if interest in INTEREST_QUERIES:
             text, kind, hours, price_filter = INTEREST_QUERIES[interest]
-            jobs.append((f"{text} {where}", kind, {interest}, hours, price_filter, None))
+            jobs.append((f"{text} {where}", kind, {interest}, hours, req.max_price_level if price_filter else None, None))
 
     async def run(job):
-        text, kind, tags, hours, price_filter, cuisine = job
-        found = await places.search(
-            text, hood.lat, hood.lng, radius_m=1500, max_price_level=req.max_price_level if price_filter else None
-        )
-        out = [places.to_candidate(p, kind, set(tags), hood.id, hours) for p in found]
+        text, kind, tags, hours, price_level, cuisine = job
+        found = await places.search(text, hood.lat, hood.lng, radius_m=1500, max_price_level=price_level)
+        out = [places.to_candidate(p, kind, set(tags), hood.id, hours) for p in found if places.worth_a_stop(p, kind)]
         for c in out:  # Google gave no cuisine type: trust the search that found it
             if kind == "food" and not c.cuisine and cuisine:
                 c.cuisine = cuisine
@@ -141,7 +147,7 @@ async def discover_places(
 
     out = list(merged.values())
     for c in out:
-        c.score = score_candidate(c, req, tally, saved_ids)
+        c.score = score_candidate(c, req, tally, saved_ids, taste)
     # Google has no price for many museums/attractions: look up the top few on the web
     await prices.fill_missing_prices(out)
     return sorted((c for c in out if c.score > -50), key=lambda c: c.score, reverse=True)

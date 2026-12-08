@@ -123,3 +123,43 @@ def test_places_sets_typical_only_for_paid_attractions():
     assert places.to_candidate(nostalgia, "food", set(), None, 2).typical_cost_usd is None  # only attractions
     priced = p(["museum"], priceRange={"endPrice": {"units": "30"}})
     assert places.to_candidate(priced, "activity", set(), None, 2).typical_cost_usd is None  # Google price wins
+
+
+def test_tours_and_shows_reserve_money_and_shops_are_free():
+    from app.tools import places
+
+    def c(name, types, kind="activity"):
+        p = {"id": name, "displayName": {"text": name}, "types": types, "primaryType": types[0]}
+        return places.to_candidate(p, kind, set(), None, 2)
+
+    tour = c("ExperienceFirst Greenwich Village walking tour", ["tourist_attraction"])
+    assert not tour.price_known and tour.typical_cost_usd == places.TYPICAL_TOUR_USD
+    assert c("Apollo Theater", ["performing_arts_theater", "tourist_attraction"]).typical_cost_usd == 60
+    shop = c("The Locavore Variety Store", ["general_store", "food_store", "store"])
+    assert shop.price_known and shop.cost_per_person_usd == 0
+    landmark = c("Door to Nowhere", ["tourist_attraction"])
+    assert not landmark.price_known and landmark.typical_cost_usd is None  # could be free: stays unknown
+
+
+def test_planned_stops_get_checked_once_and_replace_assumed_prices(monkeypatch):
+    asked = []
+
+    async def lookup(name, address):
+        asked.append(name)
+        return {"price_usd": 49.0, "source_url": "https://x.com/t", "quote": "$49"} if name == "tour" else None
+
+    async def no_redis():
+        return None
+
+    monkeypatch.setattr(prices, "lookup_price", lookup)
+    monkeypatch.setattr(prices, "_get_redis", no_redis)
+    monkeypatch.setattr(prices, "get_settings", lambda: type("S", (), {"openai_api_key": "test"})())
+    tour, park = _c("tour"), _c("landmark")
+    tour.typical_cost_usd = 35
+    prices.apply_typical(tour)
+    checked: set[str] = set()
+    assert asyncio.run(prices.check_planned([tour, park], checked))  # price changed: plan again
+    assert tour.cost_per_person_usd == 49 and tour.price_basis == "web_estimate"
+    assert [f.value for f in tour.facts if f.key.endswith(".cost_usd")] == [49]
+    assert not asyncio.run(prices.check_planned([tour, park], checked))
+    assert sorted(asked) == ["landmark", "tour"]

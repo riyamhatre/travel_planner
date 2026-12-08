@@ -118,6 +118,7 @@ async def _cached_lookup(c: Candidate) -> dict | None:
 
 
 def apply_price(c: Candidate, found: dict) -> None:
+    c.facts = [f for f in c.facts if not f.key.endswith(".cost_usd")]  # replaces an assumed price
     c.cost_per_person_usd = found["price_usd"]
     c.price_known = True
     c.price_basis = "web_estimate"
@@ -133,8 +134,26 @@ def apply_typical(c: Candidate) -> None:
     c.price_basis = "typical"
     c.facts.append(
         Fact(key=f"place.{c.id}.cost_usd", value=c.cost_per_person_usd,
-             source="Assumed: typical NYC admission. No ticket price found, actual cost may differ")
+             source="Assumed: typical NYC price. No ticket price found, actual cost may differ")
     )
+
+
+async def check_planned(stops: list[Candidate], checked: set[str]) -> bool:
+    """Look up every activity and event that made the plan without a real price. Before
+    planning we only look up the top few, so the rest are checked here. Returns True if a
+    price changed, which means the plan has to be rebuilt. `checked`: ids already tried."""
+    if not get_settings().openai_api_key:
+        return False
+    todo = [c for c in stops if c.kind in ("activity", "event") and c.id not in checked
+            and (not c.price_known or c.price_basis == "typical")]
+    checked.update(c.id for c in todo)
+    changed = False
+    for c, found in zip(todo, await asyncio.gather(*(_cached_lookup(c) for c in todo)), strict=True):
+        if found:
+            before = c.cost_per_person_usd if c.price_known else 0
+            apply_price(c, found)
+            changed = changed or c.cost_per_person_usd != before
+    return changed
 
 
 async def fill_missing_prices(cands: list[Candidate], limit: int = MAX_LOOKUPS) -> None:

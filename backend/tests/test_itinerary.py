@@ -246,3 +246,36 @@ def test_every_member_gets_a_stop_they_care_about():
     museum = cand("museum", "activity", cost=20, score=1.0)  # tags={"museums"}
     days, _, _ = run(r, [*parks, museum])
     assert "museum" in [s.candidate.id for d in days for s in d.stops]
+
+
+def _names(days):
+    return [s.candidate.name for d in days for s in d.stops]
+
+
+def test_expensive_activity_does_not_cost_the_group_its_meals():
+    pool = [cand("observatory", "activity", cost=44, score=5), cand("free-museum", "activity", cost=0),
+            cand("lunch", "food", cost=20), cand("dinner", "food", cost=20)]
+    names = _names(run(req(members=[Member(name="Riya", budget_cap_usd=70)]), pool)[0])
+    assert {"lunch", "dinner", "free-museum"} <= set(names) and "observatory" not in names
+    rich = req(members=[Member(name="Riya", budget_cap_usd=150)])
+    assert {"lunch", "dinner", "observatory"} <= set(_names(run(rich, pool)[0]))  # enough money: do it all
+
+
+def test_fancy_lunch_leaves_money_for_dinner():
+    pool = [cand("fancy", "food", cost=60, score=5), cand("noodles", "food", cost=18), cand("tacos", "food", cost=15)]
+    names = _names(run(req(members=[Member(name="Riya", budget_cap_usd=80)]), pool)[0])
+    assert set(names) == {"noodles", "tacos"}
+
+
+def test_saves_for_a_cheap_dinner_when_most_restaurants_are_pricey():
+    pool = [cand("exhibit", "activity", cost=25, score=5), cand("tacos", "food", cost=20), cand("noodles", "food", cost=20),
+            *(cand(f"bistro{i}", "food", cost=70) for i in range(10))]
+    names = _names(run(req(members=[Member(name="Riya", budget_cap_usd=65)]), pool)[0])
+    assert {"tacos", "noodles"} <= set(names) and "exhibit" not in names
+
+
+def test_tiny_budget_still_gets_one_meal_and_says_so():
+    pool = [cand("noodles", "food", cost=18), cand("tacos", "food", cost=18), cand("museum", "activity", cost=15, score=5)]
+    days, _, notes = run(req(members=[Member(name="Riya", budget_cap_usd=30)]), pool)
+    assert len(_names(days)) == 1 and _names(days)[0] in ("noodles", "tacos")
+    assert any("couldn't fit one meal" in n for n in notes)
