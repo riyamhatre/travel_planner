@@ -203,6 +203,28 @@ Smaller things:
   or Google listed the place on another street. Always check a ❌ against the "saved" column before changing code.
 - **The eval's name comparison was too strict at first** ("LOS TACOS No.1" vs "Los Tacos No. 1"). Fixed in `evals/imports.py`.
 
+### Run before the organizer-notes release (December 8, 2026)
+
+The organizer can now write notes for the plan ("brunch instead of lunch, done by 4pm").
+All three evals were run with that change:
+
+| Eval | Result |
+|---|---|
+| Offline (19 trips) | No hard rule broken. 21 soft scores below `baseline.json`, in 8 trips |
+| Live (13 trips) | PASS, every trip ok, including the 4 veto trips |
+| Social import (59 posts) | 59 of 59 fully right (29 captions, 24 links, 6 screenshots) |
+
+The 21 lower soft scores aren't caused by the notes: the offline run gives exactly the same scores
+without them. They came with the group-voting merge (fair plans, stop swaps, short decks). Most are
+interest coverage (12) and member fit gap (4); also cuisine variety (2), stops per day (2) and
+travel share (1). The trips are `veto_nightlife` and `monday_closures` (4 each), `group_votes_majority`,
+`social_saves_must_do` and `veto_neighborhood` (3 each), `save_out_of_reach` (2), and
+`big_group_fairness` and `long_trip_variety` (1 each). `baseline.json` wasn't updated: someone should
+check in the report whether these plans are really worse before running `--update-baseline`.
+
+No eval trip uses notes yet. The notes are covered by `tests/test_notes.py` and were tried on real
+notes with the real AI.
+
 ### Known and open
 - **Pixiee Meals** (known hard case): the post names it only as `@pixieemealss`. The app ignores handles
   and hashtags on purpose, because they're usually the creator. The TikTok location tag names a lounge
