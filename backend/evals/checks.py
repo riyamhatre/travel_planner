@@ -17,7 +17,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from typing import Any, Literal
 
-from app.itinerary import EVENT_GRACE, same_place
+from app.itinerary import EVENT_GRACE, meals_per_day, same_place
 from app.models import Candidate, Itinerary, Neighborhood, TripRequest
 from app.verifier import verify
 
@@ -336,6 +336,13 @@ def travel_share(ctx: Ctx) -> float | None:
 @soft("stops_per_day", better="higher", tol=0.25)
 def stops_per_day(ctx: Ctx) -> float | None:
     return round(len(ctx.stops) / max(len(ctx.itin.days), 1), 2)
+
+
+@soft("meals_planned", better="higher")
+def meals_planned(ctx: Ctx) -> float | None:
+    """Lunches and dinners in the plan / those that fall inside the group's day (1.0 = nobody goes hungry)."""
+    wanted = meals_per_day(ctx.req) * len(ctx.itin.days)
+    return round(sum(s.candidate.kind == "food" for s in ctx.stops) / wanted, 3) if wanted else None
 
 
 @soft("cuisine_variety", better="higher")

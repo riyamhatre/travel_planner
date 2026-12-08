@@ -6,7 +6,8 @@ Each stop must:
   - be open for the whole visit (Google opening hours),
   - be reachable within the group's max travel time (real subway/bus/walk legs),
   - not use out-of-scope transit (PATH, LIRR, Metro-North, NJ Transit, ...),
-  - fit the remaining budget, keeping one fare in reserve for the trip home.
+  - fit the remaining budget, keeping one fare in reserve for the trip home, and enough
+    for today's remaining meals: a $44 observatory can't cost the group its dinner.
 When a stop fails a check, the next-best candidate is tried and the adjustment
 is recorded, so the UI can say what was changed and why.
 
@@ -20,6 +21,7 @@ from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from datetime import date, datetime, time, timedelta
 
+from .fairness import Lens
 from .fares import reprice_trip
 from .models import Candidate, CostBreakdown, DayPlan, ItineraryStop, Leg, TripRequest
 from .optimizer import optimize
@@ -37,6 +39,7 @@ SLOTS: list[tuple[str, set[str], time]] = [
     ("evening", {"nightlife", "activity"}, time(20, 15)),
 ]
 MAX_TRIES_PER_SLOT = 4
+MAX_TRIES_PER_MEAL = 8  # a missing dinner is worse than a missing activity
 EVENT_GRACE = timedelta(minutes=10)
 KM_PENALTY = 0.4  # score points per km from the current stop: keeps the day from zig-zagging
 CHOSEN_BONUS = 1.0  # bonus for stops the optimizer picked
@@ -129,9 +132,18 @@ class Budget:
         share = self.left / max(days_remaining, 1)
         self.day_left = self.left if days_remaining <= 1 else share * DAY_FLEX
 
-    def can_afford(self, item_cost: float, leg_fare: float | None, any_day: bool = False) -> bool:
-        """`any_day`: must-do places (social saves) may dip into later days' share."""
-        need = item_cost + (leg_fare or 0) + self.fare_reserve
+    def meal_money(self, prices: list[float]) -> float:
+        """What to keep for today's remaining meals, each with a ride there. If today's money
+        can't cover them all, keep enough for as many as it can."""
+        meals = [p + self.fare_reserve for p in prices]
+        while meals and sum(meals) + self.fare_reserve > self.day_left:
+            meals.pop()
+        return sum(meals)
+
+    def can_afford(self, item_cost: float, leg_fare: float | None, any_day: bool = False, keep: float = 0.0) -> bool:
+        """`any_day`: must-do places (social saves) may dip into later days' share.
+        `keep`: meal money that paid stops can't touch. Free stops are always fine."""
+        need = item_cost + (leg_fare or 0) + self.fare_reserve + (keep if item_cost > 0 else 0)
         return need <= self.left + 1e-9 and (any_day or need <= self.day_left + 1e-9)
 
     def spend(self, c: Candidate | None, leg: Leg | None) -> None:
@@ -188,23 +200,29 @@ async def schedule(
     travel: TravelFn,
     fare: float | None,
     fare_rules: dict | None = None,  # MTA rules (fares.json): re-price rides once the plan is fixed
+    lens: Lens | None = None,  # fair planner: whose missing interests to favor in this draft
+    preselected: tuple[list[Candidate], set[str]] | None = None,  # reuse preselect() across drafts
 ) -> tuple[list[DayPlan], CostBreakdown, list[str]]:
     notes: list[str] = []
     budget = Budget(left=req.budget_per_person_usd, fare_reserve=fare or 0)
-    ordered, chosen_ids = preselect(pool, req, fare or 0)
+    ordered, chosen_ids = preselected or preselect(pool, req, fare or 0)
     used: set[str] = set()
     used_names: list[str] = []  # scheduled names: no chain branch or repeat event twice
     plans: list[DayPlan] = []
+    hungry: list[str] = []  # days missing a meal: shown before the other notes
 
     def repeat(c: Candidate) -> bool:
         return c.id in used or any(same_place(c.name, n) for n in used_names)
 
     # Fairness: until each member has at least one stop matching their interests, stops for
     # the members still left out are preferred (within budget, hours and travel limits).
-    wants = {m.name: {i.value for i in m.interests} for m in req.members if m.interests}
+    # Lunch doesn't count for someone who also wants museums: everybody gets lunch anyway.
+    wants = {m.name: {i.value for i in m.interests} - {"food"} or {"food"} for m in req.members if m.interests}
     served: set[str] = set()
+    tags_seen: set[str] = set()
 
     def serve(c: Candidate) -> None:
+        tags_seen.update(c.tags)
         served.update(name for name, w in wants.items() if c.tags & w)
 
     def left_out_interests() -> set[str]:
@@ -241,8 +259,32 @@ async def schedule(
                 timeline.append((ev.fixed_start, "event", ev))
         timeline.sort(key=lambda x: x[0])
 
+        def meal_prices(slots: list[datetime], hood_id: str = hood_id, eaten: set[str] = cuisines_today) -> list[float]:
+            """Cost of an inexpensive restaurant that could really fill each meal: unused, open
+            then, and a cuisine not eaten today. With plenty of options, not the very cheapest
+            one, so there's still a choice, unless only the cheapest fits an even share of today's
+            money. Meals with no option are left out: nothing to save for."""
+            taken, cuisines, out = set(), set(eaten), []
+            share = (budget.day_left - budget.fare_reserve) / max(len(slots), 1) - budget.fare_reserve
+            for t in slots:
+                options = sorted(
+                    (c for c in ordered
+                     if c.kind == "food" and c.price_known and c.score > -50 and c.neighborhood_id in (hood_id, None)
+                     and c.id not in taken and not repeat(c) and not (vary_cuisine and c.cuisine in cuisines)
+                     and is_open(c.open_periods, t, t + timedelta(hours=c.duration_hours))),
+                    key=lambda c: c.cost_per_person_usd,
+                )
+                if options:
+                    cheap = options[: 1 if lens and lens.thrifty else len(options) // 4 + 1]
+                    pick = next((c for c in reversed(cheap) if c.cost_per_person_usd <= share), cheap[0])
+                    taken.add(pick.id)
+                    cuisines |= {pick.cuisine} - {None}
+                    out.append(pick.cost_per_person_usd)
+            return out
+
         for i, (at, _slot, what) in enumerate(timeline):
             next_fixed = next((x[0] for x in timeline[i + 1 :] if x[1] == "event"), None)
+            keep = budget.meal_money(meal_prices([x[0] for x in timeline[i + 1 :] if x[2] == {"food"}]))
 
             # Fixed-time events: go if we can arrive on time
             if isinstance(what, Candidate):
@@ -255,8 +297,8 @@ async def schedule(
                     continue
                 if clock + timedelta(minutes=leg.duration_min) > ev.fixed_start + EVENT_GRACE:
                     continue
-                if not budget.can_afford(0, leg.fare_usd):
-                    notes.append(f"Skipped {ev.name}: no budget left for the ride.")
+                if not budget.can_afford(ev.cost_per_person_usd if ev.price_known else 0, leg.fare_usd, keep=keep):
+                    notes.append(f"Skipped {ev.name}: not enough budget left for it and the day's meals.")
                     continue
                 end = ev.fixed_start + timedelta(hours=ev.duration_hours)
                 plan.stops.append(ItineraryStop(candidate=ev, start=ev.fixed_start, end=end, leg_in=leg))
@@ -276,19 +318,24 @@ async def schedule(
             def rank(c: Candidate, here: Place = here, left_out: set[str] = left_out) -> float:
                 bonus = (CHOSEN_BONUS if c.id in chosen_ids else 0) + (MUST_DO_BONUS if c.required else 0)
                 bonus += FAIRNESS_BONUS if c.tags & left_out else 0
+                bonus += lens.bonus(c, req, tags_seen) if lens else 0
                 return -(c.score + bonus - KM_PENALTY * _km(here, _where(c)))
 
             nearby_first = sorted(ordered, key=rank)
-            for c in nearby_first:
-                if tries >= MAX_TRIES_PER_SLOT:
+            # Meals get a second pass that saves nothing: a lunch now beats saving for a dinner
+            is_meal = kinds == {"food"}
+            passes = [keep, 0.0] if is_meal and keep else [keep]
+            for c, keep_now in ((c, k) for k in passes for c in nearby_first):
+                if tries >= (MAX_TRIES_PER_MEAL if is_meal else MAX_TRIES_PER_SLOT):
                     break
+                set_aside = 0.0 if c.required else keep_now  # places the group saved come first
                 if vary_cuisine and c.kind == "food" and c.cuisine in cuisines_today:
                     continue
                 if repeat(c) or c.kind not in kinds or c.kind == "event" or c.score <= -50:
                     continue
                 if c.neighborhood_id not in (hood_id, None):
                     continue
-                if not budget.can_afford(c.cost_per_person_usd if c.price_known else 0, fare, any_day=c.required):
+                if not budget.can_afford(c.cost_per_person_usd if c.price_known else 0, fare, any_day=c.required, keep=set_aside):
                     continue
                 tries += 1
                 leg = await travel(here, _where(c), clock, here_name, c.name, f"d{d}.{len(plan.stops)}")
@@ -305,7 +352,7 @@ async def schedule(
                     continue
                 if not is_open(c.open_periods, start, end):
                     continue
-                if not budget.can_afford(c.cost_per_person_usd if c.price_known else 0, leg.fare_usd, any_day=c.required):
+                if not budget.can_afford(c.cost_per_person_usd if c.price_known else 0, leg.fare_usd, any_day=c.required, keep=set_aside):
                     continue
                 plan.stops.append(ItineraryStop(candidate=c, start=start, end=end, leg_in=leg))
                 budget.spend(c, leg)
@@ -316,6 +363,11 @@ async def schedule(
                     cuisines_today.add(c.cuisine)
                 here, here_name, clock = _where(c), c.name, end
                 break
+
+        meals, wanted = sum(s.candidate.kind == "food" for s in plan.stops), meals_per_day(req)
+        if plan.stops and meals < wanted:
+            what = "lunch or dinner" if meals == 0 and wanted > 1 else "one meal"
+            hungry.append(f"Day {d + 1}: couldn't fit {what} into your budget and schedule. Plan for food separately.")
 
         # Home
         if plan.stops:
@@ -333,4 +385,4 @@ async def schedule(
     # transfers and weekly cap to the final rides, which can only lower the total.
     if fare_rules:
         budget.costs.transit = reprice_trip(plans, fare_rules)
-    return plans, budget.costs, notes[:8]
+    return plans, budget.costs, (hungry + notes)[:8]

@@ -138,6 +138,11 @@ legend { font-weight: 900; font-size: var(--step-1); margin-bottom: 0.5rem; padd
 .field.slider { grid-template-columns: 1fr auto; }
 .field.slider input { grid-column: 1 / -1; accent-color: var(--ink); }
 .field.slider output { font-family: var(--mono); font-weight: 700; }
+.field.slider #budgetOut { grid-column: 1 / -1; }
+.optional { font-weight: 400; color: var(--muted); }
+.more { grid-column: 1 / -1; font-size: var(--step--1); }
+.more summary { width: max-content; padding: 0.3rem 0; font-weight: 700; cursor: pointer; }
+.more .field { margin-top: 0.5rem; max-width: 22rem; }
 .stepper { display: inline-flex; align-items: center; border: 1px solid #cdd1c9; border-radius: var(--radius-s); width: max-content; background: #fff; }
 .stepper button { border: 0; background: none; width: 2.4rem; height: 2.4rem; font-size: 1.2rem; color: var(--ink); }
 .stepper output { min-width: 2rem; text-align: center; font-family: var(--mono); font-weight: 700; font-size: var(--step-0); }
@@ -190,7 +195,7 @@ legend { font-weight: 900; font-size: var(--step-1); margin-bottom: 0.5rem; padd
 .hint { color: #bcd2cd; font-size: var(--step--1); margin: 0.5rem 0 1.25rem; }
 
 .deck-wrap { display: grid; justify-items: center; gap: 1.25rem; }
-.deck { position: relative; width: min(100%, 420px); height: 460px; }
+.deck { position: relative; width: min(100%, 420px); height: 560px; }
 .card {
   position: absolute; inset: 0; background: var(--paper); color: var(--ink); border-radius: 16px;
   padding: 1.4rem; display: flex; flex-direction: column; gap: 0.6rem; touch-action: none; user-select: none;
@@ -200,6 +205,10 @@ legend { font-weight: 900; font-size: var(--step-1); margin-bottom: 0.5rem; padd
 .card.top { cursor: grab; transition: transform 0.25s ease-out; }
 .card.dragging { cursor: grabbing; transition: none; }
 .card.gone { transition: transform 0.32s ease-in, opacity 0.32s; opacity: 0; }
+.deck-count { margin: 0; min-height: 1.5em; font-weight: 700; color: #cfe0dc; }
+.card .photo { position: relative; flex: 1 1 200px; min-height: 90px; max-height: 300px; margin: -1.4rem -1.4rem 0.3rem; border-radius: 16px 16px 0 0; overflow: hidden; background: #dfe3da; }
+.card .photo img { width: 100%; height: 100%; object-fit: cover; display: block; pointer-events: none; }
+.card .photo span { position: absolute; right: 0; bottom: 0; padding: 0.1rem 0.5rem; background: rgba(0, 0, 0, 0.6); color: #fff; font-size: 0.7rem; border-top-left-radius: 6px; }
 .card .kind { font-size: var(--step--1); font-weight: 700; color: var(--muted); margin: 0; }
 .card h3 { margin: 0; font-size: var(--step-3); line-height: 1.05; font-weight: 900; letter-spacing: -0.015em; }
 .card p.desc { margin: 0; color: #3c443e; }
@@ -221,6 +230,8 @@ legend { font-weight: 900; font-size: var(--step-1); margin-bottom: 0.5rem; padd
   position: absolute; inset: 0; display: grid; place-items: center; text-align: center; padding: 2rem;
   border: 2px dashed rgba(255, 255, 255, 0.25); border-radius: 16px; color: #cfe0dc;
 }
+.deck-empty .next { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.75rem; margin-top: 1rem; }
+.deck-empty .btn-ghost { color: inherit; }
 .deck-actions { display: flex; gap: 1.25rem; }
 .swipe-btn {
   width: 3.6rem; height: 3.6rem; border-radius: 50%; border: 0; font-size: 1.4rem; font-weight: 900;
@@ -290,6 +301,25 @@ textarea { width: 100%; resize: vertical; margin-bottom: 0.75rem; }
   content: ""; position: absolute; left: 0.35rem; top: 0.85rem; width: 1.25rem; height: 1.25rem;
   border-radius: 50%; background: var(--paper); border: 5px solid var(--line);
 }
+#swapStatus { color: var(--gold); }
+#swapStatus:empty { display: none; }
+.swap-btn {
+  position: absolute; left: -0.2rem; top: 2.5rem; width: 2.4rem; padding: 0.2rem 0; border: 0; border-radius: 999px;
+  background: var(--paper); color: var(--ink); font-size: 0.7rem; font-weight: 800; line-height: 1.2; text-align: center; cursor: pointer;
+}
+.swap-btn::after { content: ""; position: absolute; inset: -0.5rem -0.2rem; } /* easier to tap than it looks */
+.swap-btn:hover, .swap-btn[aria-expanded="true"] { background: var(--gold); }
+.swap-box { padding: 0.6rem 0 0.4rem; display: grid; gap: 0.4rem; font-size: var(--step--1); }
+.swap-box[hidden] { display: none; }
+.swap-box p { margin: 0; color: #d5e3df; }
+.swap-option {
+  display: grid; grid-template-columns: 1fr auto; gap: 0.1rem 1rem; text-align: left; padding: 0.6rem 0.9rem; cursor: pointer;
+  border: 1px solid rgba(255, 255, 255, 0.35); border-radius: var(--radius-m); background: none; color: var(--paper);
+}
+.swap-option:hover { border-color: var(--gold); background: rgba(255, 255, 255, 0.08); }
+.swap-option:disabled { opacity: 0.5; cursor: wait; }
+.swap-option small { color: #b9d0cb; }
+.swap-option span, .swap-option small:last-child { text-align: right; }
 .station.endpoint::before { background: var(--line); }
 .station.free::before { width: 0.75rem; height: 0.75rem; left: 0.6rem; top: 1rem; border-width: 3px; }
 .station.free .endpoint-label { font-weight: 600; color: #cfe0dc; }
@@ -349,11 +379,15 @@ textarea { width: 100%; resize: vertical; margin-bottom: 0.75rem; }
   opacity: 0; transition: opacity 0.2s 1.3s;
 }
 .stamp.show { opacity: 0.9; }
+.stamp.unsure { color: #9a6a00; border-color: #9a6a00; }
 .stamp.over { border-color: var(--no); color: var(--no); }
 .fit { margin-top: 2rem; }
 .fit h3 { font-size: var(--step-1); margin: 0 0 1rem; }
 .fit ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.6rem; }
-.fit li { display: grid; grid-template-columns: 6rem 1fr 3rem; gap: 0.75rem; align-items: center; }
+.fit li { display: grid; grid-template-columns: 6rem 1fr auto; gap: 0.2rem 0.75rem; align-items: center; }
+.fit .who { overflow-wrap: anywhere; }
+.fit small { grid-column: 1 / -1; color: #b9d0cb; }
+.fit-note { margin: 1rem 0 0; color: #b9d0cb; font-size: var(--step--1); }
 .fit .bar { height: 8px; border-radius: 4px; background: rgba(255, 255, 255, 0.15); overflow: hidden; }
 .fit .bar span { display: block; height: 100%; background: var(--gold); }
 .fit .pct { font-family: var(--mono); text-align: right; }
@@ -367,7 +401,7 @@ textarea { width: 100%; resize: vertical; margin-bottom: 0.75rem; }
 @media (max-width: 520px) {
   fieldset { grid-template-columns: 1fr; }
   .field.wide { grid-column: auto; }
-  .deck { height: 480px; }
+  .deck { height: 580px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .cell.flip, .receipt.printing { animation: none; }

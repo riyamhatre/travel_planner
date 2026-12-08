@@ -61,28 +61,27 @@
             <div class="stepper" data-for="days"><button type="button" data-d="-1" aria-label="Fewer days">−</button><output id="days">1</output><button type="button" data-d="1" aria-label="More days">+</button></div>
           </div>
           <div class="field">
-            <span>Group size</span>
-            <div class="stepper" data-for="groupSize"><button type="button" data-d="-1" aria-label="Smaller group">−</button><output id="groupSize">3</output><button type="button" data-d="1" aria-label="Bigger group">+</button></div>
-          </div>
-          <label class="field slider">Max travel per ride <output id="maxTravelOut">45 min</output>
-            <input type="range" id="maxTravel" min="10" max="90" step="5" value="45" />
-          </label>
-          <div class="field">
             <span>Restaurant prices</span>
             <div class="segmented" id="priceLevel" role="radiogroup" aria-label="Highest price level">
               <button type="button" role="radio" data-v="1">$</button><button type="button" role="radio" data-v="2" aria-checked="true">$$</button><button type="button" role="radio" data-v="3">$$$</button><button type="button" role="radio" data-v="4">$$$$</button>
             </div>
           </div>
+          <details class="more">
+            <summary>More options</summary>
+            <label class="field slider">Longest ride between stops <output id="maxTravelOut">45 min</output>
+              <input type="range" id="maxTravel" min="10" max="90" step="5" value="45" />
+            </label>
+          </details>
         </fieldset>
 
         <fieldset>
           <legend>You</legend>
           <label class="field">Your name <input id="memberName" required maxlength="40" placeholder="Name" /></label>
-          <label class="field slider">Your budget per person <output id="budgetOut">$80</output>
+          <label class="field slider">Your budget for the whole trip <output id="budgetOut">$80</output>
             <input type="range" id="budget" min="20" max="400" step="5" value="80" />
           </label>
           <div class="field wide">
-            <span>Into</span>
+            <span>Into <small class="optional">Pick any. Skip it and we'll plan a mix.</small></span>
             <div class="chips" id="interests" role="group" aria-label="Interests"></div>
           </div>
           <div class="field wide">
@@ -110,9 +109,10 @@
           <select id="hoodPick"></select>
         </label>
       </div>
-      <p class="hint">Drag the card, or use the buttons. Arrow keys work too: right likes it, left skips it, up saves it for later.</p>
+      <p class="hint">Just a few cards: the app learns what your group likes and uses it for the rest. Drag, use the buttons, or use arrow keys (right likes, left skips, up saves).</p>
 
       <div class="deck-wrap">
+        <p class="deck-count" id="deckCount"></p>
         <div class="deck" id="deck" aria-live="polite"></div>
         <div class="deck-actions">
           <button class="swipe-btn no" id="btnNo" type="button" aria-label="Skip">✕</button>
@@ -178,13 +178,14 @@
 
       <div class="result-grid">
         <div class="itinerary">
+          <p class="status" id="swapStatus" role="status" aria-live="polite"></p>
           <ol class="line" id="line"></ol>
         </div>
         <aside>
           <div class="receipt" id="receipt">
             <div class="receipt-top"><strong>TravelTogether</strong><span id="receiptMeta"></span></div>
             <ul class="receipt-items" id="receiptItems"></ul>
-            <div class="receipt-total"><span>Total per person</span><strong id="receiptTotal"></strong></div>
+            <div class="receipt-total"><span id="receiptTotalLabel">Total per person</span><strong id="receiptTotal"></strong></div>
             <div class="meter" aria-hidden="true"><span id="meterFill"></span></div>
             <p class="receipt-cap" id="receiptCap"></p>
             <div class="stamp" id="stamp">Fits budget</div>
@@ -192,6 +193,7 @@
           <div class="fit">
             <h3>How it fits each person</h3>
             <ul id="fitList"></ul>
+            <p class="fit-note" id="fitNote"></p>
           </div>
         </aside>
       </div>

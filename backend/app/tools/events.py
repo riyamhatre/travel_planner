@@ -5,6 +5,7 @@ shown with a ticket link and flagged, never silently counted as free.
 """
 from __future__ import annotations
 
+import textwrap
 from datetime import date, datetime
 
 from ..config import get_settings
@@ -66,6 +67,7 @@ def to_candidate(e: dict, neighborhood_id: str | None) -> Candidate | None:
     eid = str(e.get("event_id") or e.get("name"))
     src = "Real-Time Events Search (RapidAPI)"
     url = e.get("link")
+    thumb = e.get("thumbnail") or ""
     tickets = [t.get("link") for t in (e.get("ticket_links") or []) if t.get("link")]
     facts = [
         Fact(key=f"event.{eid[:12]}.name", value=e.get("name"), source=src, url=url),
@@ -87,7 +89,8 @@ def to_candidate(e: dict, neighborhood_id: str | None) -> Candidate | None:
         price_known=False,
         duration_hours=2.0,
         fixed_start=start.replace(tzinfo=None),
-        description=(e.get("description") or "")[:240] or None,
+        description=textwrap.shorten(e.get("description") or "", 200, placeholder="…", break_on_hyphens=False) or None,
+        photo_url=thumb if thumb.startswith("https://") else None,
         ticket_url=tickets[0] if tickets else url,
         facts=facts,
     )
