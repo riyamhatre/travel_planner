@@ -230,6 +230,56 @@ async function offerReturn(name) {
   $("#setupStatus").append(" ", b);
 }
 
+/* The organizer (whoever created the trip) builds the plan; everyone else submits when done.
+   Name-based like the rest of the app: there are no accounts. */
+const organizer = () => state.trip?.request.members[0]?.name;
+const isOrganizer = () => !!state.me && state.me === organizer();
+const hasSubmitted = (name) => (state.trip?.submitted || []).includes(name);
+
+function renderGo() {
+  const org = isOrganizer();
+  $("#buildBtn").hidden = !org;
+  $("#submitBtn").hidden = org;
+  if (org) {
+    const waiting = state.trip.request.members.slice(1).filter((m) => !hasSubmitted(m.name)).map((m) => m.name);
+    $("#goNote").textContent = waiting.length
+      ? `Still choosing: ${waiting.join(", ")}. Wait until everyone has submitted. Anyone who joins later isn't in the plan until you build it again.`
+      : "Wait until everyone has joined and submitted. Anyone who joins later isn't in the plan until you build it again.";
+  } else {
+    const done = hasSubmitted(state.me);
+    const btn = $("#submitBtn");
+    if (!btn.classList.contains("busy")) {
+      btn.disabled = done;
+      btn.textContent = done ? "Submitted ✓" : "Submit my preferences";
+    }
+    $("#goNote").textContent = done
+      ? `Thanks! ${organizer()} will build the plan once everyone has submitted. It shows up here. You can keep swiping: votes still count.`
+      : `Swipe and add any social posts first, then press Submit. ${organizer()} builds the plan once everyone has submitted.`;
+  }
+}
+
+async function submitPreferences() {
+  const btn = $("#submitBtn");
+  btn.disabled = true;
+  btn.classList.add("busy");
+  btn.textContent = "Submitting…";
+  try {
+    if (pendingImport()) {  // links/screenshots added but "Find the places" never pressed
+      setStatus($("#buildStatus"), "Adding the places from your social posts first…");
+      await onImport();
+    }
+    const res = await post(`/trips/${state.tripId}/submit`, { member: state.me });
+    state.trip.submitted = res.submitted;
+    setStatus($("#buildStatus"), "");
+  } catch (err) {
+    setStatus($("#buildStatus"), `Couldn't submit: ${err.message}`, true);
+  } finally {
+    btn.classList.remove("busy");
+    renderGo();
+    renderCrew();
+  }
+}
+
 async function enterTrip() {
   $("#setup").hidden = true;
   $("#discover").hidden = false;
@@ -273,6 +323,7 @@ async function openJoin(tripId) {
 async function refreshTrip() {
   state.trip = await api(`/trips/${state.tripId}`);
   renderCrew();
+  renderGo();
   if (state.me) showGroupPlan();
 }
 
@@ -292,7 +343,9 @@ function showGroupPlan() {
   if (!state.itinerary) return;
   const missing = state.trip.request.members.map((m) => m.name).filter((n) => !(n in state.itinerary.member_fit));
   if (missing.length) {
-    setStatus($("#buildStatus"), `This plan was made before ${missing.join(", ")} joined. Rebuild it to include everyone's budget and vetoes.`);
+    setStatus($("#buildStatus"), isOrganizer()
+      ? `This plan was made before ${missing.join(", ")} joined. Rebuild it to include everyone's budget and vetoes.`
+      : `This plan was made before ${missing.join(", ")} joined. ${organizer()} can rebuild it to include everyone.`);
   }
 }
 
@@ -301,9 +354,11 @@ function renderCrew() {
   const members = t.request.members;
   const min = t.budget_per_person_usd;
   $("#groupCap").innerHTML = `Group budget <strong>$${min}</strong> per person`;
-  $("#members").innerHTML = members.map((m) => `
+  $("#members").innerHTML = members.map((m, i) => `
     <li class="${members.length > 1 && m.budget_cap_usd === min ? "tightest" : ""}">
-      <span><span class="who">${esc(m.name)}${m.name === state.me ? " (you)" : ""}</span><br><span class="likes">${esc(m.interests.join(", ") || "no interests picked")}</span></span>
+      <span><span class="who">${esc(m.name)}${m.name === state.me ? " (you)" : ""}</span>
+        ${i === 0 ? `<span class="state">organizer</span>` : hasSubmitted(m.name) ? `<span class="state ready">✓ submitted</span>` : `<span class="state">still choosing</span>`}
+        <br><span class="likes">${esc(m.interests.join(", ") || "no interests picked")}</span></span>
       <span class="amt">$${m.budget_cap_usd}</span>
     </li>`).join("");
   const top = Object.entries(t.votes || {})
@@ -922,7 +977,7 @@ async function demoApi(path, opts = {}) {
     }
     return out;
   };
-  const tripView = () => ({ trip_id: "demo", request: demo.trip.request, budget_per_person_usd: Math.min(...demo.trip.request.members.map((m) => m.budget_cap_usd)), votes: tally(), saved: [], itinerary: null });
+  const tripView = () => ({ trip_id: "demo", request: demo.trip.request, budget_per_person_usd: Math.min(...demo.trip.request.members.map((m) => m.budget_cap_usd)), votes: tally(), saved: [], itinerary: null, submitted: demo.submitted || [] });
 
   if (method === "POST" && path === "/trips") {
     demo.trip = { request: body };
@@ -946,6 +1001,7 @@ async function demoApi(path, opts = {}) {
     { verified: false, extracted: { name: "Unnamed rooftop bar", evidence: "", source: "Screenshot" } },
   ], notices: ["Demo mode: nothing was actually read."] };
   if (path.endsWith("/itinerary")) return demoItinerary();
+  if (path.endsWith("/submit")) { (demo.submitted ||= []).push(body.member); return { submitted: demo.submitted }; }
   return tripView();
 }
 
@@ -971,6 +1027,7 @@ async function demoApi(path, opts = {}) {
   $("#importForm").addEventListener("submit", onImport);
   $("#importText").addEventListener("input", updateImportBtn);
   $("#buildBtn").addEventListener("click", buildItinerary);
+  $("#submitBtn").addEventListener("click", submitPreferences);
   const dz = $("#dropzone");
   ["dragenter", "dragover"].forEach((ev) => dz.addEventListener(ev, (e) => { e.preventDefault(); dz.classList.add("over"); }));
   ["dragleave", "drop"].forEach((ev) => dz.addEventListener(ev, (e) => { e.preventDefault(); dz.classList.remove("over"); }));

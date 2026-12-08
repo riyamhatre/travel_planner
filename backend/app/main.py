@@ -6,6 +6,7 @@ UI:   GET /                  the app
 API:  POST /trips                         create a trip (organizer's preferences)
       GET  /trips/{id}                    trip state: members, votes, saves, itinerary
       POST /trips/{id}/members            a friend joins with their preferences
+      POST /trips/{id}/submit             a friend is done choosing (the organizer builds)
       GET  /trips/{id}/destinations       ranked NYC neighborhoods to swipe on
       GET  /trips/{id}/places?hood=ID     places + events in a neighborhood to swipe on
       GET  /trips/{id}/deck               the few cards most worth swiping for one member
@@ -138,6 +139,7 @@ async def get_trip(trip_id: str) -> dict:
         "votes": {k: {**dict(v), "name": names.get(k)} for k, v in _tally(trip).items()},
         "saved": trip.get("saved", []),
         "itinerary": trip.get("itinerary"),
+        "submitted": trip.get("submitted", []),  # members done choosing (the organizer builds after)
     }
 
 
@@ -151,6 +153,23 @@ async def join_trip(trip_id: str, member: Member) -> dict:
     # preferences changed: rankings must be rescored (travel times stay cached)
     await get_store().update(trip_id, {"request": req.model_dump(mode="json")})
     return {"members": [m.name for m in req.members], "budget_per_person_usd": req.budget_per_person_usd}
+
+
+class SubmitRequest(BaseModel):
+    member: str
+
+
+@app.post("/trips/{trip_id}/submit")
+async def submit_preferences(trip_id: str, body: SubmitRequest) -> dict:
+    """A friend is done: preferences, swipes and imports are in. Only tells the organizer
+    (who builds the plan); votes made afterwards still count."""
+    trip = await _trip(trip_id)
+    name = next((m.name for m in _req(trip).members if m.name.lower() == body.member.lower()), None)
+    if not name:
+        raise HTTPException(404, f"{body.member} isn't on this trip.")
+    if name not in trip.get("submitted", []):
+        await get_store().append(trip_id, "submitted", name)
+    return {"submitted": [*dict.fromkeys([*trip.get("submitted", []), name])]}
 
 
 # ---- discovery + votes ---------------------------------------------------- #

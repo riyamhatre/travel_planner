@@ -127,3 +127,13 @@ def test_page_links_to_fingerprinted_files(client):
         for name in ("app.js", "styles.css"):
             link = re.search(rf"/static/{re.escape(name)}\?v=[0-9a-f]{{8}}", html)
             assert link and client.get(link.group()).status_code == 200
+
+
+def test_friends_submit_when_done(client):
+    trip_id = client.post("/trips", json=TRIP).json()["trip_id"]
+    client.post(f"/trips/{trip_id}/members", json={"name": "Ben", "budget_cap_usd": 60})
+    assert client.get(f"/trips/{trip_id}").json()["submitted"] == []
+    assert client.post(f"/trips/{trip_id}/submit", json={"member": "ben"}).json() == {"submitted": ["Ben"]}
+    assert client.post(f"/trips/{trip_id}/submit", json={"member": "Ben"}).json() == {"submitted": ["Ben"]}  # twice: once
+    assert client.get(f"/trips/{trip_id}").json()["submitted"] == ["Ben"]
+    assert client.post(f"/trips/{trip_id}/submit", json={"member": "Zoe"}).status_code == 404

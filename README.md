@@ -26,11 +26,12 @@ Planning a day out means jumping between Google Maps, social media, event sites,
 2. **Share the invite link:** press **Copy invite link** at the top, or **Copy** in the **Friends and votes** panel. It looks like `…run.app/join/ab12cd34`. Send it to the group chat.
 3. **Each friend** opens the link, sees "Join [organizer]'s trip", fills in only the **You** part and presses **Join the trip**. The trip details and the notes are set by the organizer.
 4. **Everyone swipes** on neighborhoods, then places: right to like, left to skip, up to save. Anyone can also add places from TikTok, YouTube, captions or screenshots.
-5. **Wait until everyone has joined.** Check that every member is in the list under **Friends and votes**.
-6. **The organizer presses Build our itinerary.** Everyone who opens the link sees the same plan.
+5. **Each friend presses Submit my preferences** when they're done. The **Friends and votes** list shows who has submitted and who is still choosing. Votes made after submitting still count.
+6. **The organizer presses Build our itinerary** once everyone has submitted. Only the organizer sees this button. Everyone who opens the link sees the same plan.
 
 Good to know:
-- Someone who joins after the plan is built isn't in it. The app says so; press **Build our itinerary** again to include them.
+- Someone who joins after the plan is built isn't in it. The app says so, and the organizer can build again to include them.
+- The organizer is whoever created the trip. The app knows you by the name saved in your browser; on another device, type the same name and press "I'm that [name], take me back in". There are no accounts, so this keeps honest friends from mixing things up but isn't security.
 - Each browser remembers who you are on a trip, so you can close the link and come back later.
 - Only the organizer has the notes box, and notes can't be edited after the trip is created. Everyone's veto counts.
 
