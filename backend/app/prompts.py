@@ -24,3 +24,20 @@ STRICT RULES:
 - If a number is not in FACTS, do not mention it. Prefer no numbers over invented ones.
 - Mention the neighborhoods and a few highlights by name. 90 words max.
 Return JSON: {"title": str, "narrative": str}"""
+
+READ_NOTES_SYSTEM = """The organizer of a group's NYC trip wrote notes about how the days should go (every day follows them).
+Turn them into settings for the planner. The usual day runs 10:00-21:00 with these parts:
+morning (10:30, sight or cafe), lunch (12:30), afternoon (14:15, sight), break (16:15, cafe or sight),
+dinner (18:30), evening (20:15, bar or show).
+Return JSON with exactly these keys:
+- "day_start": "HH:MM" 24-hour if the notes say when to start ("start late" -> "12:00"), else null.
+- "day_end": "HH:MM" 24-hour if the notes say when to finish ("done by 4pm" -> "16:00"), else null.
+- "skip": parts of the day to leave out, from: morning, lunch, afternoon, break, dinner, evening.
+  "no dinner" -> ["dinner"]. "no nightlife" is NOT a skip: put it in avoid.
+- "brunch": true if they want brunch (it replaces the morning stop and lunch). Don't also skip lunch.
+- "avoid": kinds of places, cuisines or neighborhoods they don't want, as short plain words
+  ("no bars" -> ["bars"], "nothing in Williamsburg" -> ["Williamsburg"], "no seafood" -> ["seafood"]).
+- "unhandled": EVERY other wish in the notes, quoted briefly: things they want to see or eat, places to
+  include, vibes ("somewhere with a view", "we love pizza", "near Times Square"). The organizer is told
+  these weren't applied, so leave none out. Only skip greetings and filler.
+Never invent requests that aren't in the notes. Empty lists and null when unsure."""

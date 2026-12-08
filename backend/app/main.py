@@ -35,6 +35,7 @@ from .config import get_settings
 from .discovery import discover_places, load_neighborhoods, rank_neighborhoods
 from .intake.social import import_places
 from .models import Candidate, Itinerary, Member, Neighborhood, Swipe, TripRequest
+from .notes import read_notes
 from .scoring import score_candidate, score_neighborhood, vote_tally
 from .store import get_store
 from .swap import find_stop, swap_options
@@ -116,6 +117,7 @@ def _saved(trip: dict) -> list[Candidate]:
 # ---- trips ---------------------------------------------------------------- #
 @app.post("/trips")
 async def create_trip(req: TripRequest) -> dict:
+    req = await read_notes(req)  # the organizer's notes become settings once, here
     trip_id = await get_store().create(
         {"request": req.model_dump(mode="json"), "swipes": [], "saved": [], "destinations": None, "places": {}, "itinerary": None}
     )

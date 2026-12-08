@@ -55,6 +55,21 @@ class Member(BaseModel):
         return " ".join(v.split()) if isinstance(v, str) else v  # " Alex " and "Alex" are the same name
 
 
+Slot = Literal["morning", "lunch", "afternoon", "break", "dinner", "evening"]
+
+
+class NoteRules(BaseModel):
+    """What the app took from the organizer's notes. Read once, when the trip is created;
+    new times go straight into TripRequest.day_start / day_end."""
+
+    skip: list[Slot] = Field(default_factory=list)  # parts of the day to leave out, e.g. ["dinner"]
+    brunch: bool = False  # brunch at 11:00 instead of a morning stop and lunch
+    avoid: list[str] = Field(default_factory=list)  # works like a veto: "bars", "Williamsburg"
+    applied: list[str] = Field(default_factory=list)  # for the plan's notes: "ends by 4:00 PM"
+    unhandled: list[str] = Field(default_factory=list)  # parts of the notes the planner can't do
+    unread: bool = False  # the notes couldn't be read (AI unavailable): the usual day is planned
+
+
 class TripRequest(BaseModel):
     start_location: str = Field(min_length=2)  # an NYC address or landmark
     start_date: date
@@ -64,6 +79,8 @@ class TripRequest(BaseModel):
     max_travel_min: int = Field(45, ge=10, le=120)  # per leg, door to door
     max_price_level: int = Field(2, ge=1, le=4)  # Google price level: 1 = $, 4 = $$$$
     members: list[Member] = Field(min_length=1)  # members[0] is the organizer
+    notes: str | None = Field(None, max_length=200)  # organizer's free text, e.g. "brunch instead of lunch"
+    note_rules: NoteRules | None = None  # set by the server from `notes`, never by the client
 
     @property
     def budget_per_person_usd(self) -> float:

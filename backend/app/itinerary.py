@@ -38,6 +38,7 @@ SLOTS: list[tuple[str, set[str], time]] = [
     ("dinner", {"food"}, time(18, 30)),
     ("evening", {"nightlife", "activity"}, time(20, 15)),
 ]
+BRUNCH = ("brunch", {"food"}, time(11, 0))  # from the organizer's notes: replaces morning + lunch
 MAX_TRIES_PER_SLOT = 4
 MAX_TRIES_PER_MEAL = 8  # a missing dinner is worse than a missing activity
 EVENT_GRACE = timedelta(minutes=10)
@@ -48,9 +49,18 @@ DAY_FLEX = 1.25  # a day may use up to 1.25x its even share of what is left (bes
 MUST_DO_BONUS = 100.0  # places the group imported from social media: tried first, even if farther
 
 
+def day_slots(req: TripRequest) -> list[tuple[str, set[str], time]]:
+    """The day's slots, after the organizer's notes (brunch, parts of the day to skip)."""
+    rules = req.note_rules
+    if not rules:
+        return SLOTS
+    slots = [BRUNCH if s[0] == "lunch" else s for s in SLOTS if s[0] != "morning"] if rules.brunch else SLOTS
+    return [s for s in slots if s[0] not in rules.skip]
+
+
 def meals_per_day(req: TripRequest) -> int:
     """Meal slots (lunch, dinner) that fall inside the group's day."""
-    return sum(1 for _, kinds, t in SLOTS if "food" in kinds and req.day_start <= t < req.day_end)
+    return sum(1 for _, kinds, t in day_slots(req) if "food" in kinds and req.day_start <= t < req.day_end)
 
 
 def cuisine_plan(req: TripRequest, n_hoods: int) -> list[list[str]]:
@@ -181,7 +191,7 @@ def preselect(pool: list[Candidate], req: TripRequest, fare: float) -> tuple[lis
     and time available. Returns the pool (chosen first) and the chosen ids."""
     days = req.duration_days
     window_h = (datetime.combine(date.min, req.day_end) - datetime.combine(date.min, req.day_start)).seconds / 3600
-    est_legs = days * (len(SLOTS) + 1)
+    est_legs = days * (len(day_slots(req)) + 1)
     money = max(req.budget_per_person_usd - est_legs * fare, 0)
     hours = max(days * window_h - est_legs * 0.4, 1)
     priced = [c for c in pool if c.kind != "event"][:40]
@@ -250,7 +260,7 @@ async def schedule(
             key=lambda c: c.fixed_start,
         )
         timeline: list[tuple[datetime, str, set[str] | Candidate]] = []
-        for name, kinds, t in SLOTS:
+        for name, kinds, t in day_slots(req):
             at = datetime.combine(day, t)
             if day_start <= at < day_end:
                 timeline.append((at, name, kinds))

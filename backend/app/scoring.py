@@ -54,11 +54,14 @@ def _names_in(veto: str, name: str) -> bool:
     return bool(name.strip()) and re.search(rf"(?<![a-z0-9]){re.escape(name.lower())}(?![a-z0-9])", veto) is not None
 
 
+def vetoes(req: TripRequest) -> list[str]:
+    """Everyone's veto, plus what the organizer's notes say to avoid, lowercased."""
+    avoid = req.note_rules.avoid if req.note_rules else []
+    return [v.lower() for v in [*(m.veto for m in req.members), *avoid] if v]
+
+
 def _vetoed(req: TripRequest, name: str, tags: set[str], cuisine: str | None = None) -> bool:
-    for m in req.members:
-        veto = (m.veto or "").lower()
-        if not veto:
-            continue
+    for veto in vetoes(req):
         terms = veto_terms(veto)
         if terms & set(tags) or (cuisine and cuisine.lower() in terms) or _names_in(veto, name):
             return True
@@ -70,7 +73,7 @@ def score_neighborhood(n: Neighborhood, req: TripRequest, tally: dict[str, Count
     what it HAS, not what it is: "no bars" means no bar in the plan (stops are vetoed one by
     one in score_candidate), not "never go to the West Village". A neighborhood that has the
     vetoed thing ranks a bit lower instead, like one dislike."""
-    if any(m.veto and _names_in(m.veto.lower(), n.name) for m in req.members):
+    if any(_names_in(v, n.name) for v in vetoes(req)):
         return VETO
     interest_hits = 0.0
     for m in req.members:
@@ -79,7 +82,7 @@ def score_neighborhood(n: Neighborhood, req: TripRequest, tally: dict[str, Count
     score = interest_hits / len(req.members) * 3
     if n.travel_min is not None:
         score -= n.travel_min / req.max_travel_min  # closer is better
-    vetoed_tags = sum(len(veto_terms(m.veto) & set(n.tags)) for m in req.members if m.veto)
+    vetoed_tags = sum(len(veto_terms(v) & set(n.tags)) for v in vetoes(req))
     score += vetoed_tags * DISLIKE_WEIGHT
     return round(score + vote_score(tally.get(n.id)), 3)
 

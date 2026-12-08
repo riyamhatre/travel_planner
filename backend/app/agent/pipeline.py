@@ -20,6 +20,7 @@ from ..discovery import discover_places
 from ..fairness import estimated_travel, happiness, lenses, member_matches, plan_rank
 from ..itinerary import cuisine_plan, meals_per_day, preselect, schedule
 from ..models import Candidate, DayPlan, Fact, Itinerary, Leg, Neighborhood, TripRequest
+from ..notes import plan_notes
 from ..scoring import member_fit, score_candidate, vote_score
 from ..taste import Taste
 from ..tools import prices, routes, weather
@@ -204,7 +205,7 @@ async def build_itinerary(
     selected = [s.candidate for d in days for s in d.stops]
     facts = plan_facts(days, costs.total)
 
-    warnings = list(notes)
+    warnings = plan_notes(req) + list(notes)
     if fare is None and any(s.leg_in and s.leg_in.fare_usd is None for d in days for s in d.stops):
         warnings.append("Subway fare not set: rides aren't in the total yet. Add it to app/data/fares.json.")
     warnings += stop_notes(selected, saved)

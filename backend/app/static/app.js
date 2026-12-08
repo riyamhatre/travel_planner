@@ -196,6 +196,7 @@ async function onSetup(e) {
         max_travel_min: Number($("#maxTravel").value),
         max_price_level: Number($("#priceLevel [aria-checked='true']").dataset.v),
         members: [member],
+        notes: $("#tripNotes").value.trim() || null,
       });
       state.tripId = res.trip_id;
       if (!DEMO) history.replaceState(null, "", res.invite_path);
