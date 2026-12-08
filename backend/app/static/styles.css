@@ -160,6 +160,7 @@ legend { font-weight: 900; font-size: var(--step-1); margin-bottom: 0.5rem; padd
 .status { margin: 0; color: var(--muted); }
 .status.error { color: var(--no); font-weight: 600; }
 .go .status { color: #d4e4e0; }
+.go .go-note { color: #d4e4e0; font-size: var(--step--1); margin: 0; flex-basis: 100%; max-width: 60ch; }
 .go .status.error { color: #ffd3d3; }
 
 .btn-primary {

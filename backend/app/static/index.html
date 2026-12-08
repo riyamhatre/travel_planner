@@ -133,7 +133,7 @@
           <h2 id="crewTitle">Friends and votes</h2>
           <div class="cap" id="groupCap"></div>
         </div>
-        <p class="panel-note">Send the invite link. Friends add their budget and interests, then swipe too.</p>
+        <p class="panel-note">Send the invite link. Friends add their budget and interests, then swipe too. Build the itinerary only after everyone is in the list below.</p>
         <div class="invite-row">
           <input id="inviteUrl" readonly aria-label="Invite link" />
           <button class="btn-ghost small" id="copyInvite" type="button">Copy</button>
@@ -168,6 +168,7 @@
     <!-- ================= Plan ================= -->
     <div class="go" id="planGo" hidden>
       <button class="btn-primary" id="buildBtn" type="button">Build our itinerary</button>
+      <p class="go-note">Wait until everyone has joined and added their preferences. Anyone who joins later isn't in the plan until you build it again.</p>
       <p class="status" id="buildStatus" role="status" aria-live="polite"></p>
     </div>
 
