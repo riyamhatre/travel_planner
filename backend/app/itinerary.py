@@ -38,7 +38,15 @@ SLOTS: list[tuple[str, set[str], time]] = [
     ("dinner", {"food"}, time(18, 30)),
     ("evening", {"nightlife", "activity"}, time(20, 15)),
 ]
-BRUNCH = ("brunch", {"food"}, time(11, 0))  # from the organizer's notes: replaces morning + lunch
+# From the organizer's notes: brunch replaces the morning stop and lunch, and the afternoon
+# moves up so the gap after brunch isn't lost (a 2-hour museum still fits a day ending at 4pm).
+BRUNCH_DAY: list[tuple[str, set[str], time]] = [
+    ("brunch", {"food"}, time(11, 0)),
+    ("afternoon", {"activity"}, time(12, 45)),
+    ("break", {"cafe", "activity"}, time(15, 0)),
+    ("dinner", {"food"}, time(18, 30)),
+    ("evening", {"nightlife", "activity"}, time(20, 15)),
+]
 MAX_TRIES_PER_SLOT = 4
 MAX_TRIES_PER_MEAL = 8  # a missing dinner is worse than a missing activity
 EVENT_GRACE = timedelta(minutes=10)
@@ -54,7 +62,7 @@ def day_slots(req: TripRequest) -> list[tuple[str, set[str], time]]:
     rules = req.note_rules
     if not rules:
         return SLOTS
-    slots = [BRUNCH if s[0] == "lunch" else s for s in SLOTS if s[0] != "morning"] if rules.brunch else SLOTS
+    slots = BRUNCH_DAY if rules.brunch else SLOTS
     return [s for s in slots if s[0] not in rules.skip]
 
 

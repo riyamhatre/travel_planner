@@ -1,0 +1,11 @@
+# Files Cloud Build must never receive (secrets, local environments, generated output)
+.gcloudignore
+.env
+.env.*
+.venv/
+travel_planner/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+evals/reports/

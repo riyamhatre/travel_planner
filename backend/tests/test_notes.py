@@ -19,11 +19,11 @@ def read(out: dict, **kw):
 
 # ---- reading ---------------------------------------------------------------- #
 def test_times_meals_and_avoids_become_settings():
-    r = read({"day_end": "16:00", "brunch": True, "skip": ["dinner"], "avoid": ["bars"], "unhandled": ["a view"]})
-    assert (r.day_start, r.day_end) == (time(10, 0), time(16, 0))
+    r = read({"day_end": "19:00", "brunch": True, "skip": ["dinner"], "avoid": ["bars"], "unhandled": ["a view"]})
+    assert (r.day_start, r.day_end) == (time(10, 0), time(19, 0))
     assert r.note_rules.brunch and r.note_rules.skip == ["dinner"] and r.note_rules.avoid == ["bars"]
     assert notes.plan_notes(r) == [
-        "Following your notes: ends by 4:00 PM, brunch instead of lunch, no dinner, avoiding bars.",
+        "Following your notes: ends by 7:00 PM, brunch instead of lunch, no dinner, avoiding bars.",
         'Couldn\'t apply from your notes: "a view".',
     ]
 
@@ -36,10 +36,20 @@ def test_bad_or_too_short_times_are_reported_not_applied():
     assert r.day_end == time(21, 0) and r.note_rules.skip == ["dinner"]
 
 
+def test_skipping_what_the_day_already_leaves_out_isnt_reported():
+    r = read({"day_end": "16:00", "skip": ["evening", "dinner", "afternoon"]})
+    assert r.note_rules.skip == ["afternoon"]
+    assert notes.plan_notes(r) == ["Following your notes: ends by 4:00 PM, no afternoon."]
+
+
 def test_brunch_doesnt_also_skip_itself():
     r = read({"brunch": True, "skip": ["lunch", "morning"]})
     assert r.note_rules.skip == []
-    assert [s[0] for s in day_slots(r)] == ["brunch", "afternoon", "break", "dinner", "evening"]
+    assert [(s[0], s[2]) for s in day_slots(r)][:3] == [
+        ("brunch", time(11, 0)),
+        ("afternoon", time(12, 45)),
+        ("break", time(15, 0)),
+    ]
 
 
 def test_no_notes_no_rules(monkeypatch):
@@ -130,3 +140,15 @@ def test_notes_are_read_once_when_the_trip_is_created(client):
     assert calls == ["brunch, done by 4pm"]
     assert r["day_end"] == "16:00:00" and r["note_rules"]["brunch"] is True
     assert [m["veto"] for m in r["members"]] == [None, "no bars"]
+
+
+def test_brunch_day_ending_at_4pm_still_has_an_afternoon():
+    """Found live: brunch then nothing, because the afternoon slot (14:15) can't fit a
+    2-hour museum before 4pm. Brunch days move the afternoon up."""
+    r = read({"brunch": True, "day_end": "16:00"})
+    pool = [cand(f"m{i}", "activity", cost=5, minutes_away=15, hours=2.0) for i in range(4)]
+    pool += [cand(f"f{i}", "food", cost=10, minutes_away=15, hours=1.25, cuisine=f"c{i}") for i in range(3)]
+    days, _, _ = run(r, pool)
+    kinds = [s.candidate.kind for s in days[0].stops]
+    assert kinds[:2] == ["food", "activity"], kinds
+    assert all(s.end.time() <= time(16, 0) for s in days[0].stops)

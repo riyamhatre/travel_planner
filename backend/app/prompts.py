@@ -32,8 +32,9 @@ dinner (18:30), evening (20:15, bar or show).
 Return JSON with exactly these keys:
 - "day_start": "HH:MM" 24-hour if the notes say when to start ("start late" -> "12:00"), else null.
 - "day_end": "HH:MM" 24-hour if the notes say when to finish ("done by 4pm" -> "16:00"), else null.
-- "skip": parts of the day to leave out, from: morning, lunch, afternoon, break, dinner, evening.
-  "no dinner" -> ["dinner"]. "no nightlife" is NOT a skip: put it in avoid.
+- "skip": parts of the day the notes explicitly say to leave out, from: morning, lunch, afternoon, break,
+  dinner, evening. "no dinner" -> ["dinner"], "skip the evening" -> ["evening"]. Never infer a skip:
+  "no bars", "no nightlife" or "no clubs" go in avoid only, and the evening stays (it can be a show).
 - "brunch": true if they want brunch (it replaces the morning stop and lunch). Don't also skip lunch.
 - "avoid": kinds of places, cuisines or neighborhoods they don't want, as short plain words
   ("no bars" -> ["bars"], "nothing in Williamsburg" -> ["Williamsburg"], "no seafood" -> ["seafood"]).

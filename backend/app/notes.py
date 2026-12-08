@@ -14,6 +14,7 @@ from typing import get_args
 
 from . import llm, prompts
 from .config import get_settings
+from .itinerary import BRUNCH_DAY, SLOTS
 from .models import NoteRules, Slot, TripRequest
 
 log = logging.getLogger(__name__)
@@ -54,10 +55,12 @@ def apply_read(req: TripRequest, out: dict) -> TripRequest:
     if rules.brunch:
         rules.applied.append("brunch instead of lunch")
     skip = out.get("skip") if isinstance(out.get("skip"), list) else []
+    # only parts of the day that would happen: "done by 4pm" already leaves out the evening
+    starts = {name: t for name, _, t in (BRUNCH_DAY if rules.brunch else SLOTS)}
     rules.skip = [
         s
         for s in dict.fromkeys(str(x).lower() for x in skip)
-        if s in SLOT_NAMES and not (rules.brunch and s in ("morning", "lunch"))
+        if s in SLOT_NAMES and s in starts and start <= starts[s] < end
     ]
     if rules.skip:
         rules.applied.append("no " + " or ".join(rules.skip))
