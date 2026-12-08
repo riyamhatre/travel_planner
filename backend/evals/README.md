@@ -203,16 +203,21 @@ Smaller things:
   or Google listed the place on another street. Always check a ❌ against the "saved" column before changing code.
 - **The eval's name comparison was too strict at first** ("LOS TACOS No.1" vs "Los Tacos No. 1"). Fixed in `evals/imports.py`.
 
-### Run before the organizer-notes release (December 8, 2026)
+### Runs for the organizer-notes release (December 8, 2026)
 
-The organizer can now write notes for the plan ("brunch instead of lunch, done by 4pm").
-All three evals were run with that change:
+The organizer can now write notes for the plan ("brunch instead of lunch, done by 4pm on the last
+day"), read into settings for each day. Only the organizer can build; friends submit when they're done.
+All three evals were run on the first version of the notes (`d6b6aa5`) and again on the final
+version (`82b1312`), after the brunch fix and per-day notes:
 
-| Eval | Result |
-|---|---|
-| Offline (19 trips) | No hard rule broken. 21 soft scores below `baseline.json`, in 8 trips |
-| Live (13 trips) | PASS, every trip ok, including the 4 veto trips |
-| Social import (59 posts) | 59 of 59 fully right (29 captions, 24 links, 6 screenshots) |
+| Eval | First version | Final version |
+|---|---|---|
+| Offline (19 trips) | No hard rule broken. 21 soft scores below `baseline.json`, in 8 trips | Same, every score identical |
+| Live (13 trips) | PASS, every trip ok, including the 4 veto trips | PASS, every trip ok |
+| Social import (59 posts) | 59 of 59 fully right (29 captions, 24 links, 6 screenshots) | 59 of 59 fully right |
+
+Live soft scores move a little between runs because the real data changes (final run: interest
+coverage min 0.87, avg 0.95, member fit gap 0.38, 4.3 stops a day, meals planned 0.88).
 
 The 21 lower soft scores aren't caused by the notes: the offline run gives exactly the same scores
 without them. They came with the group-voting merge (fair plans, stop swaps, short decks). Most are
@@ -223,7 +228,9 @@ travel share (1). The trips are `veto_nightlife` and `monday_closures` (4 each),
 check in the report whether these plans are really worse before running `--update-baseline`.
 
 No eval trip uses notes yet. The notes are covered by `tests/test_notes.py` and were tried on real
-notes with the real AI.
+notes with the real AI (gpt-4o-mini). That found three problems, now fixed and tested: the AI sometimes
+returned the days in another format, read "before 4pm" as 15:59, and read "no museums on Sunday" as
+skipping Sunday morning (a part of the day is now skipped only if the notes mention it).
 
 ### Known and open
 - **Pixiee Meals** (known hard case): the post names it only as `@pixieemealss`. The app ignores handles
