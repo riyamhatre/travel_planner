@@ -1,6 +1,7 @@
 """TravelTogether API + UI.
 
 UI:   GET /                  the app
+      GET /health            health check (smoke tests)
       GET /join/{trip_id}    invite link (same app, opens the trip)
 API:  POST /trips                         create a trip (organizer's preferences)
       GET  /trips/{id}                    trip state: members, votes, saves, itinerary
@@ -73,7 +74,8 @@ def index(trip_id: str | None = None) -> HTMLResponse:
     return HTMLResponse(html)
 
 
-@app.get("/healthz")
+@app.get("/health")
+@app.get("/healthz", include_in_schema=False)  # Cloud Run reserves paths ending in "z": use /health there
 def healthz() -> dict:
     return {"status": "ok", "env": get_settings().env}
 

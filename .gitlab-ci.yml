@@ -109,7 +109,7 @@ build:
       -var="project_id=${GCP_PROJECT_ID}" -var="region=${REGION}" -var="env=${DEPLOY_ENV}"
       -var="backend_image=${BACKEND_IMAGE}"
     - APP_URL=$(terraform output -raw app_url)
-    - curl -fsS "$APP_URL/healthz"   # smoke test: API is up
+    - curl -fsS "$APP_URL/health"   # smoke test: API is up (not /healthz: Cloud Run reserves it)
     - curl -fsS "$APP_URL/" | grep -q "TravelTogether"   # smoke test: UI is served
 
 deploy-staging:
