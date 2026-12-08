@@ -58,14 +58,21 @@ class Member(BaseModel):
 Slot = Literal["morning", "lunch", "afternoon", "break", "dinner", "evening"]
 
 
-class NoteRules(BaseModel):
-    """What the app took from the organizer's notes. Read once, when the trip is created;
-    new times go straight into TripRequest.day_start / day_end."""
+class DayRules(BaseModel):
+    """One trip day's changes from the organizer's notes. None / empty = the usual day."""
 
+    day_start: time | None = None
+    day_end: time | None = None
     skip: list[Slot] = Field(default_factory=list)  # parts of the day to leave out, e.g. ["dinner"]
     brunch: bool = False  # brunch at 11:00 instead of a morning stop and lunch
-    avoid: list[str] = Field(default_factory=list)  # works like a veto: "bars", "Williamsburg"
-    applied: list[str] = Field(default_factory=list)  # for the plan's notes: "ends by 4:00 PM"
+
+
+class NoteRules(BaseModel):
+    """What the app took from the organizer's notes. Read once, when the trip is created."""
+
+    days: list[DayRules] = Field(default_factory=list)  # one per trip day; empty = every day as usual
+    avoid: list[str] = Field(default_factory=list)  # whole trip, works like a veto: "bars", "Williamsburg"
+    applied: list[str] = Field(default_factory=list)  # for the plan's notes: "the last day (Sun, Dec 13): ends by 4:00 PM"
     unhandled: list[str] = Field(default_factory=list)  # parts of the notes the planner can't do
     unread: bool = False  # the notes couldn't be read (AI unavailable): the usual day is planned
 

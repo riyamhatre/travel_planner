@@ -15,6 +15,7 @@ from collections import Counter
 from datetime import datetime, timedelta
 from pathlib import Path
 
+from .itinerary import day_window
 from .models import Candidate, Fact, Neighborhood, SubwayLine, TripRequest
 from .scoring import score_candidate, score_neighborhood
 from .taste import Taste
@@ -53,7 +54,7 @@ async def _locate(n: Neighborhood) -> Neighborhood:
 async def _travel(n: Neighborhood, req: TripRequest) -> Neighborhood:
     if n.lat is None:
         return n
-    depart = datetime.combine(req.start_date, req.day_start)
+    depart = datetime.combine(req.start_date, day_window(req, 0)[0])
     leg = await routes.directions(req.start_location, (n.lat, n.lng), depart, "Start", n.name, f"hood.{n.id}")
     if leg:
         n.travel_min = leg.duration_min

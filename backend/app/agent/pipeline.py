@@ -18,7 +18,7 @@ from datetime import UTC, datetime, timedelta
 from .. import llm, prompts
 from ..discovery import discover_places
 from ..fairness import estimated_travel, happiness, lenses, member_matches, plan_rank
-from ..itinerary import cuisine_plan, meals_per_day, preselect, schedule
+from ..itinerary import cuisine_plan, preselect, schedule, trip_meals
 from ..models import Candidate, DayPlan, Fact, Itinerary, Leg, Neighborhood, TripRequest
 from ..notes import plan_notes
 from ..scoring import member_fit, score_candidate, vote_score
@@ -182,7 +182,7 @@ async def build_itinerary(
         best = await draft(travel, rules=fare_info)
         stops = [s.candidate for d in best[0] for s in d.stops]
         meals = sum(c.kind == "food" for c in stops)
-        if min(happiness(stops, req)) == 1 and meals >= meals_per_day(req) * len(best[0]):
+        if min(happiness(stops, req)) == 1 and meals >= trip_meals(req):
             return best  # everyone already gets everything they asked for
         drafts = {}
         for lens in (None, *lenses(req)):

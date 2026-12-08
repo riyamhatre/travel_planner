@@ -23,7 +23,7 @@ from datetime import date, datetime, time, timedelta
 
 from .fairness import Lens
 from .fares import reprice_trip
-from .models import Candidate, CostBreakdown, DayPlan, ItineraryStop, Leg, TripRequest
+from .models import Candidate, CostBreakdown, DayPlan, DayRules, ItineraryStop, Leg, TripRequest
 from .optimizer import optimize
 
 Place = str | tuple[float, float]
@@ -57,18 +57,35 @@ DAY_FLEX = 1.25  # a day may use up to 1.25x its even share of what is left (bes
 MUST_DO_BONUS = 100.0  # places the group imported from social media: tried first, even if farther
 
 
-def day_slots(req: TripRequest) -> list[tuple[str, set[str], time]]:
-    """The day's slots, after the organizer's notes (brunch, parts of the day to skip)."""
+def day_rules(req: TripRequest, d: int) -> DayRules | None:
+    """Day d's changes from the organizer's notes, if any."""
     rules = req.note_rules
-    if not rules:
+    return rules.days[d] if rules and d < len(rules.days) else None
+
+
+def day_window(req: TripRequest, d: int = 0) -> tuple[time, time]:
+    """When day d starts and ends: the trip's hours unless the notes changed that day."""
+    dr = day_rules(req, d)
+    return (dr and dr.day_start) or req.day_start, (dr and dr.day_end) or req.day_end
+
+
+def day_slots(req: TripRequest, d: int = 0) -> list[tuple[str, set[str], time]]:
+    """Day d's slots, after the organizer's notes (brunch, parts of the day to skip)."""
+    dr = day_rules(req, d)
+    if not dr:
         return SLOTS
-    slots = BRUNCH_DAY if rules.brunch else SLOTS
-    return [s for s in slots if s[0] not in rules.skip]
+    return [s for s in (BRUNCH_DAY if dr.brunch else SLOTS) if s[0] not in dr.skip]
 
 
-def meals_per_day(req: TripRequest) -> int:
-    """Meal slots (lunch, dinner) that fall inside the group's day."""
-    return sum(1 for _, kinds, t in day_slots(req) if "food" in kinds and req.day_start <= t < req.day_end)
+def meals_per_day(req: TripRequest, d: int = 0) -> int:
+    """Meal slots (lunch, dinner) that fall inside day d."""
+    start, end = day_window(req, d)
+    return sum(1 for _, kinds, t in day_slots(req, d) if "food" in kinds and start <= t < end)
+
+
+def trip_meals(req: TripRequest) -> int:
+    """Meal slots across the whole trip."""
+    return sum(meals_per_day(req, d) for d in range(req.duration_days))
 
 
 def cuisine_plan(req: TripRequest, n_hoods: int) -> list[list[str]]:
@@ -79,8 +96,8 @@ def cuisine_plan(req: TripRequest, n_hoods: int) -> list[list[str]]:
     out: list[list[str]] = []
     start = 0
     for h in range(n_hoods):
-        days_here = sum(1 for d in range(req.duration_days) if d % n_hoods == h)
-        n = min(meals_per_day(req) * days_here, len(picks))
+        meals_here = sum(meals_per_day(req, d) for d in range(req.duration_days) if d % n_hoods == h)
+        n = min(meals_here, len(picks))
         out.append([picks[(start + k) % len(picks)] for k in range(n)] if picks else [])
         start += n
     return out
@@ -198,10 +215,13 @@ def preselect(pool: list[Candidate], req: TripRequest, fare: float) -> tuple[lis
     """Use the knapsack optimizer to pick the best-scoring set that fits the money
     and time available. Returns the pool (chosen first) and the chosen ids."""
     days = req.duration_days
-    window_h = (datetime.combine(date.min, req.day_end) - datetime.combine(date.min, req.day_start)).seconds / 3600
-    est_legs = days * (len(day_slots(req)) + 1)
+    window_h = sum(
+        (datetime.combine(date.min, end) - datetime.combine(date.min, start)).seconds / 3600
+        for start, end in (day_window(req, d) for d in range(days))
+    )
+    est_legs = sum(len(day_slots(req, d)) + 1 for d in range(days))
     money = max(req.budget_per_person_usd - est_legs * fare, 0)
-    hours = max(days * window_h - est_legs * 0.4, 1)
+    hours = max(window_h - est_legs * 0.4, 1)
     priced = [c for c in pool if c.kind != "event"][:40]
     try:
         chosen = optimize(priced, budget_usd=money, hours_available=hours)
@@ -254,8 +274,7 @@ async def schedule(
         day = req.start_date + timedelta(days=d)
         hood_id, hood_name = day_hoods[d % len(day_hoods)]
         budget.start_day(req.duration_days - d)
-        day_start = datetime.combine(day, req.day_start)
-        day_end = datetime.combine(day, req.day_end)
+        day_start, day_end = (datetime.combine(day, t) for t in day_window(req, d))
         plan = DayPlan(date=day, neighborhood=hood_name)
         cuisines_today: set[str] = set()
 
@@ -268,7 +287,7 @@ async def schedule(
             key=lambda c: c.fixed_start,
         )
         timeline: list[tuple[datetime, str, set[str] | Candidate]] = []
-        for name, kinds, t in day_slots(req):
+        for name, kinds, t in day_slots(req, d):
             at = datetime.combine(day, t)
             if day_start <= at < day_end:
                 timeline.append((at, name, kinds))
@@ -382,7 +401,7 @@ async def schedule(
                 here, here_name, clock = _where(c), c.name, end
                 break
 
-        meals, wanted = sum(s.candidate.kind == "food" for s in plan.stops), meals_per_day(req)
+        meals, wanted = sum(s.candidate.kind == "food" for s in plan.stops), meals_per_day(req, d)
         if plan.stops and meals < wanted:
             what = "lunch or dinner" if meals == 0 and wanted > 1 else "one meal"
             hungry.append(f"Day {d + 1}: couldn't fit {what} into your budget and schedule. Plan for food separately.")

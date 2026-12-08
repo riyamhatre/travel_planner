@@ -13,7 +13,7 @@ from datetime import datetime, timedelta
 from .discovery import discover_places
 from .fairness import happiness
 from .fares import reprice_trip
-from .itinerary import EVENT_GRACE, KM_PENALTY, _km, _round_up, _where, cuisine_plan, is_open, same_place
+from .itinerary import EVENT_GRACE, KM_PENALTY, _km, _round_up, _where, cuisine_plan, day_window, is_open, same_place
 from .models import Candidate, CostBreakdown, Itinerary, Neighborhood, TripRequest
 from .scoring import score_candidate
 from .taste import Taste
@@ -56,7 +56,7 @@ async def try_swap(itin: Itinerary, d: int, i: int, new: Candidate, req: TripReq
     itin = itin.model_copy(deep=True)
     day = itin.days[d]
     stop, after = day.stops[i], day.stops[i + 1] if i + 1 < len(day.stops) else None
-    here, here_name, clock = req.start_location, "Start", datetime.combine(day.date, req.day_start)
+    here, here_name, clock = req.start_location, "Start", datetime.combine(day.date, day_window(req, d)[0])
     if i:
         before = day.stops[i - 1]
         here, here_name, clock = _where(before.candidate), before.candidate.name, before.end
@@ -81,7 +81,7 @@ async def try_swap(itin: Itinerary, d: int, i: int, new: Candidate, req: TripReq
         day.leg_home = leg
     stop.candidate, stop.leg_in, stop.start, stop.end = new, leg_in, start, end
 
-    day_end = datetime.combine(day.date, req.day_end)
+    day_end = datetime.combine(day.date, day_window(req, d)[1])
     for k, s in enumerate(day.stops[i:]):
         c = s.candidate
         if k:  # later stops move only if we'd arrive late

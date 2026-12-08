@@ -17,7 +17,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from typing import Any, Literal
 
-from app.itinerary import EVENT_GRACE, meals_per_day, same_place
+from app.itinerary import EVENT_GRACE, day_window, same_place, trip_meals
 from app.models import Candidate, Itinerary, Neighborhood, TripRequest
 from app.verifier import verify
 
@@ -178,9 +178,8 @@ def travel_limit(ctx: Ctx) -> list[str]:
 def schedule_consistent(ctx: Ctx) -> list[str]:
     """Inside the day window, in order, no overlaps, enough time to travel between stops."""
     out = []
-    for d in ctx.itin.days:
-        day_start = datetime.combine(d.date, ctx.req.day_start)
-        day_end = datetime.combine(d.date, ctx.req.day_end)
+    for i, d in enumerate(ctx.itin.days):
+        day_start, day_end = (datetime.combine(d.date, t) for t in day_window(ctx.req, i))
         prev_end = day_start
         for s in d.stops:
             c = s.candidate
@@ -341,7 +340,7 @@ def stops_per_day(ctx: Ctx) -> float | None:
 @soft("meals_planned", better="higher")
 def meals_planned(ctx: Ctx) -> float | None:
     """Lunches and dinners in the plan / those that fall inside the group's day (1.0 = nobody goes hungry)."""
-    wanted = meals_per_day(ctx.req) * len(ctx.itin.days)
+    wanted = trip_meals(ctx.req)
     return round(sum(s.candidate.kind == "food" for s in ctx.stops) / wanted, 3) if wanted else None
 
 
