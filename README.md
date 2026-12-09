@@ -108,6 +108,17 @@ Before your first commit: `pip install pre-commit && pre-commit install`, then `
 
 **Evals** (run before every deploy): `python -m evals.run` (offline, free), `python -m evals.run --live` and `python -m evals.imports` (real APIs, costs a little). See [backend/evals/README.md](backend/evals/README.md).
 
+The itinerary evals are 23 sample trips (budgets, vetoes, votes, closures, social saves, ...). Four of them have organizer notes, and the `notes_followed` rule checks that the plan does what the notes asked, on the right days:
+
+| Trip | Notes | Checked |
+|---|---|---|
+| `notes_last_day_early` | "the last day finish before 4pm" (3 days) | Only the last day ends by 4pm |
+| `notes_brunch_every_day_no_bars` | "brunch instead of lunch every day, and no bars" | Brunch before noon both days, no bars |
+| `notes_different_days` | "no dinner on the first day, start at noon on Sunday. we love pizza" | Each day gets only its own change; "pizza" is reported as not applied |
+| `notes_no_inferred_skip` | "no museums on Sunday" | Nothing is skipped; reported as not applied |
+
+Offline, each trip includes the AI's answer, so the run is free and always the same. Live, gpt-4o-mini reads the real notes, so a prompt or model change that misreads them fails before deploy.
+
 ## API keys
 
 | Key | Where | Notes |
@@ -163,7 +174,7 @@ Then add `GCP_PROJECT_ID`, `GCP_SA_KEY` (base64 service-account JSON) and `TF_ST
 - [x] Social import: TikTok, YouTube, captions, screenshots
 - [x] Firestore, Terraform, GitLab CI/CD
 - [x] Test end to end with real keys (live evals and the deployed app)
-- [x] Eval set in CI: 19 offline trips, 13 live trips, 59 social posts
+- [x] Eval set in CI: 23 offline trips (4 with organizer notes), 17 live trips, 59 social posts
 - [x] Fair group plans, taste learning, stop swaps, organizer notes
 - [ ] Tune neighborhood tags and visit lengths
 - [ ] Stretch: weather swaps, calendar export, Splitwise, trip history, video processing
