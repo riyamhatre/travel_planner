@@ -111,8 +111,8 @@ Then delete the marker, so the scenario protects against the bug coming back.
 
 ## Collecting social import examples
 
-The import eval is only as good as its examples. Aim for **30–50 real posts**. The 8 in
-`cases.json` are hand-written seeds that show the format, not real posts.
+The import eval is only as good as its examples. `cases.json` holds 60 real posts; keep adding
+the kinds of posts that break.
 
 **Where to get them:** the posts your team and test users actually save. Scroll TikTok,
 Instagram and YouTube for NYC food and things-to-do content, and save whatever you'd send
@@ -168,12 +168,42 @@ usernames, faces and DMs.
   to something outside NYC.
 - *links that couldn't be read*: TikTok blocked the request. This is a different problem from a wrong answer.
 
-## What the evals found (December 2026)
+## Findings
 
-The first rounds of evals found these problems. Each fix has a regression test, so the bug
+Every problem below was found by the evals and fixed, and each fix has a regression test, so the bug
 can't quietly come back.
 
-### Itinerary planning (offline evals)
+### Final results
+
+| Eval | Result |
+|---|---|
+| Offline (23 trips) | No hard rule broken |
+| Live (17 trips) | No hard rule broken, including the 4 notes trips read by the real AI |
+| Social import (60 posts: 29 captions, 25 links, 6 screenshots) | 59 of 59 scored posts fully right: 71 of 71 places saved, 0 wrong places. 1 known hard case, not scored |
+
+Live soft scores (they move a little between runs because the real data changes):
+
+| Live mean | Value |
+|---|---|
+| Interest coverage, least-covered member | 0.84 |
+| Interest coverage, average | 0.92 |
+| Member fit gap (lower is better) | 0.38 |
+| Stops per day | 4.2 |
+| Meals planned | 0.91 |
+| Summary passed the fact check on the first draft | 100% |
+
+The notes trips have shorter days on purpose (an early end, a late start, a skipped dinner), which
+pulls stops per day down a little.
+
+**Offline soft scores vs. `baseline.json`:** 21 soft scores in 8 trips are below the baseline. They came
+with the group features (fair plans, stop swaps, short swipe decks), not with organizer notes: the
+offline run gives the same scores without the notes. Most are interest coverage (12) and member fit
+gap (4); also cuisine variety (2), stops per day (2) and travel share (1). The trips are `veto_nightlife`
+and `monday_closures` (4 each), `group_votes_majority`, `social_saves_must_do` and `veto_neighborhood`
+(3 each), `save_out_of_reach` (2), and `big_group_fairness` and `long_trip_variety` (1 each).
+`baseline.json` was not updated, so these show as warnings.
+
+### Itinerary planning
 
 | Problem | Example | Fix |
 |---|---|---|
@@ -183,80 +213,17 @@ can't quietly come back.
 | Day 1 spent the whole budget | $150 for 2 days: 4 stops on day 1, 1 on day 2. With $25, day 2 was empty | Each day gets an even share of what's left, plus 25% slack; unspent money rolls over. Saved must-do places may use the whole budget (`itinerary.Budget`) |
 | A category veto removed whole neighborhoods | "no bars" removed 5 of 19 neighborhoods (West Village, Harlem, ...); "no parks" removed 10 | Only a veto that names a neighborhood removes it. Otherwise the veto removes matching stops, and a neighborhood that has the vetoed thing ranks lower, like one dislike (`scoring.score_neighborhood`) |
 | The same trip gave a different plan after a server restart | Searches ran in an order that changed every time the server restarted | Searches run in sorted order (`discovery.discover_places`) |
+| Members left out | In 4 of 18 trips, one member's interests got no stops, usually the museum or entertainment fan, because those cost money and parks are free | The scheduler prefers stops for members nothing covers yet (`FAIRNESS_BONUS`, about as strong as two likes). This fixed 2 of the 4; the other 2 don't have enough money (see limitations) |
 
 Side effect of the budget fix: with $25 for 2 days, the plan has free stops both days and no meal.
 Two days of subway fares leave $13, and the cheapest meal is $15.
 
-### Social import (live evals, 60 real posts)
+### Organizer notes
 
-| Round | Saved correctly | Wrong places saved |
-|---|---|---|
-| First run | 80% | 9 |
-| After fixing our own labels and scoring | 91% | 5 |
-| After the fixes below | 97% | 1 (an outfit post, see below) |
-| Final run, all fixes | **99%**, then 100% after the Tokyo Ya fix | **0** |
-
-| Problem | Example | Fix |
-|---|---|---|
-| Google's top result was accepted even when it was a different place | "Prosperity Dumpling" saved as **Tasty Dumpling** | Google's name must match the post's name (`places.name_matches`). If nothing matches, nothing is saved |
-| The name check was too loose for two-word names | "Mini Konbini" matched "Mini Market" on "mini" alone | Two-word names must match both words; small typos ("Shangai 21") are still fine |
-| Neighborhoods were saved as if they were places | "Flushing" was saved from a caption | Google results that are areas (neighborhoods, towns) are skipped (`places.is_area`) |
-| Wrong branch of a chain | Caption said "118A Eldridge St", the app saved Vanessa's on the Upper West Side | The AI now extracts addresses and streets from posts, and they pick the branch (`places.find_branches`) |
-| Wrong branch when the post gives no address | A Chelsea Market food crawl saved the Times Square Los Tacos | When 2+ other places in the post are within 2 km of each other, the nearest branch wins, with one extra search near them (`screenshot.pick_branches`) |
-| Names written differently by the AI were missed | "@tokyoya.astoria" was read as "Tokyoya", but Google says "Tokyo Ya" | Names that differ only in spacing match |
-| That rule misfired on its first version | Russ & Daughters **Cafe** + the High Line → the Hudson Yards shop | A branch whose name matches exactly wins, and "nearest" needs 2+ places close together |
-
-Smaller things:
-- **Our own labels were sometimes wrong.** Usually the street word was wrong ("Fifth" vs Google's "5th Ave"),
-  or Google listed the place on another street. Always check a ❌ against the "saved" column before changing code.
-- **The eval's name comparison was too strict at first** ("LOS TACOS No.1" vs "Los Tacos No. 1"). Fixed in `evals/imports.py`.
-
-### Runs for the organizer-notes release (December 8, 2026)
-
-The organizer can now write notes for the plan ("brunch instead of lunch, done by 4pm on the last
-day"), read into settings for each day. Only the organizer can build; friends submit when they're done.
-The evals were run on the first version of the notes (`d6b6aa5`), on the final version (`82b1312`),
-after the brunch fix and per-day notes, and again after the four notes trips were added (`a8016c3`,
-same app code as `82b1312`):
-
-| Eval | First version | Final version | With notes trips |
-|---|---|---|---|
-| Offline | 19 trips: no hard rule broken, 21 soft scores below `baseline.json`, in 8 trips | Same, every score identical | 23 trips: all pass, the same 21 soft scores |
-| Live | 13 trips: PASS, including the 4 veto trips | 13 trips: PASS | 17 trips: PASS, including the 4 notes trips read by the real AI |
-| Social import (59 posts) | 59 of 59 fully right (29 captions, 24 links, 6 screenshots) | 59 of 59 | 59 of 59 |
-
-Live soft scores move a little between runs because the real data changes:
-
-| Live mean | Final version (13 trips) | With notes trips (17 trips) |
-|---|---|---|
-| Interest coverage, least-covered member | 0.87 | 0.84 |
-| Interest coverage, average | 0.95 | 0.92 |
-| Member fit gap (lower is better) | 0.38 | 0.38 |
-| Stops per day | 4.3 | 4.2 |
-| Meals planned | 0.88 | 0.91 |
-| Summary passed the fact check on the first draft | 100% | 100% |
-
-The two live runs average different trips: the notes trips have shorter days on purpose (an early
-end, a late start, a skipped dinner), which pulls stops per day down a little.
-
-The 21 lower soft scores aren't caused by the notes: the offline run gives exactly the same scores
-without them. They came with the group-voting merge (fair plans, stop swaps, short decks). Most are
-interest coverage (12) and member fit gap (4); also cuisine variety (2), stops per day (2) and
-travel share (1). The trips are `veto_nightlife` and `monday_closures` (4 each), `group_votes_majority`,
-`social_saves_must_do` and `veto_neighborhood` (3 each), `save_out_of_reach` (2), and
-`big_group_fairness` and `long_trip_variety` (1 each). `baseline.json` wasn't updated: someone should
-check in the report whether these plans are really worse before running `--update-baseline`.
-
-Trying real notes with the real AI (gpt-4o-mini) found three problems, now fixed and tested: the AI
-sometimes returned the days in another format, read "before 4pm" as 15:59, and read "no museums on
-Sunday" as skipping Sunday morning (a part of the day is now skipped only if the notes mention it).
-
-### Trips with organizer notes (added December 8, 2026)
-
-Four eval trips now have notes, checked by the `notes_followed` rule (and `vetoes_respected` for
-what the notes say to avoid). The eval reads the notes the same way creating a trip does. Offline,
-the scenario's `world.notes_answer` stands in for the AI; live, gpt-4o-mini reads the real words, so
-a prompt or model change that misreads notes fails the live run.
+Four trips have notes, checked by the `notes_followed` rule (and `vetoes_respected` for what the notes
+say to avoid). The eval reads the notes the same way creating a trip does. Offline, the scenario's
+`world.notes_answer` stands in for the AI; live, gpt-4o-mini reads the real words, so a prompt or model
+change that misreads notes fails the live run.
 
 | Trip | Notes | Checks |
 |---|---|---|
@@ -266,19 +233,40 @@ a prompt or model change that misreads notes fails the live run.
 | `notes_no_inferred_skip` | "no museums on Sunday" | Nothing skipped, reported as not applied |
 
 All four pass offline and live. To be sure the rule catches mistakes, it was also run against broken
-versions: the old "every day ends at 4pm" bug, a planner that ignores notes, no guard against inferred
-skips, and an AI that misses "no bars" or the brunch. Each one failed the rule.
+versions: "every day ends at 4pm" when only the last day should, a planner that ignores notes, no guard
+against inferred skips, and an AI that misses "no bars" or the brunch. Each one failed the rule.
 
-### Known and open
-- **Pixiee Meals** (known hard case): the post names it only as `@pixieemealss`. The app ignores handles
+Running real notes through the real AI found three problems, all fixed and tested: the AI sometimes
+returned the days in another format, read "before 4pm" as 15:59, and read "no museums on Sunday" as
+skipping Sunday morning (a part of the day is now skipped only if the notes say so).
+
+### Social import
+
+Saved correctly went from 80% (9 wrong places) on the first run to 100% (0 wrong places). Part of the
+early gap was our own labels; the rest was fixed in the app:
+
+| Problem | Example | Fix |
+|---|---|---|
+| Google's top result was accepted even when it was a different place | "Prosperity Dumpling" saved as **Tasty Dumpling** | Google's name must match the post's name (`places.name_matches`). If nothing matches, nothing is saved |
+| The name check was too loose for two-word names | "Mini Konbini" matched "Mini Market" on "mini" alone | Two-word names must match both words; small typos ("Shangai 21") are still fine |
+| Neighborhoods were saved as if they were places | "Flushing" was saved from a caption | Google results that are areas (neighborhoods, towns) are skipped (`places.is_area`) |
+| Wrong branch of a chain | Caption said "118A Eldridge St", the app saved Vanessa's on the Upper West Side | The AI extracts addresses and streets from posts, and they pick the branch (`places.find_branches`) |
+| Wrong branch when the post gives no address | A Chelsea Market food crawl saved the Times Square Los Tacos | When 2+ other places in the post are within 2 km of each other, the nearest branch wins, with one extra search near them (`screenshot.pick_branches`) |
+| Names written differently by the AI were missed | "@tokyoya.astoria" was read as "Tokyoya", but Google says "Tokyo Ya" | Names that differ only in spacing match |
+| The nearest-branch rule misfired at first | Russ & Daughters **Cafe** + the High Line → the Hudson Yards shop | A branch whose name matches exactly wins, and "nearest" needs 2+ places close together |
+
+Lessons about the eval itself:
+- **Our own labels were sometimes wrong.** Usually the street word was wrong ("Fifth" vs Google's "5th Ave"),
+  or Google listed the place on another street. Always check a ❌ against the "saved" column before changing code.
+- **The eval's name comparison was too strict at first** ("LOS TACOS No.1" vs "Los Tacos No. 1"). Fixed in `evals/imports.py`.
+
+### Known limitations
+
+- **Not enough money for everyone's interests:** `tight_budget` ($25 for 2 days) and `big_group_fairness`
+  (six people with one interest each would need about $92 on a $90 budget) can't cover every member. The
+  trade-off: a museum ticket can use up the money that would have paid for dinner that day.
+- **Pixiee Meals** (the known hard case): the post names it only as `@pixieemealss`. The app ignores handles
   and hashtags on purpose, because they're usually the creator. The TikTok location tag names a lounge
   at the same address, so the app saves that.
 - **Outfit and brand posts are unstable:** "my new fit from @aritzia #soho" saved the Aritzia SoHo store
-  in one run and nothing in the next. This is the AI answering differently each time. If it keeps happening,
-  tell the AI that brands someone is wearing or using aren't places to go.
-- **Members left out (partly fixed):** in 4 of 18 test trips, at least one member's interests got no stops at
-  all, usually the museum or entertainment fan, because those cost money and parks are free. The scheduler now
-  prefers stops for members nothing covers yet (`FAIRNESS_BONUS`, about as strong as two likes), which fixed 2 of
-  the 4. The other 2 can't be fixed by scheduling: there isn't enough money (`tight_budget`: $25 for 2 days;
-  `big_group_fairness`: six people with one interest each would need about $92 on a $90 budget). The trade-off:
-  a museum ticket can use up the money that would have paid for dinner that day.
+  in one run and nothing in the next, because the AI answers differently each time.

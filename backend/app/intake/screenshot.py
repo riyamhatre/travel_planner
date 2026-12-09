@@ -1,8 +1,4 @@
-"""Social import: screenshots, captions and links -> Google-verified NYC places.
-
-Video support (stretch): extract keyframes with ffmpeg scene detection and pass
-them in as images, plus a Whisper transcript as extra text. See video.py.
-"""
+"""Social import: screenshots, captions and links -> Google-verified NYC places."""
 from __future__ import annotations
 
 import math

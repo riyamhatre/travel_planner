@@ -6,9 +6,7 @@ RUN pip install --no-cache-dir --prefix=/install -r requirements.txt
 
 # ---- runtime stage ----
 FROM python:3.12-slim
-RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg \
-    && rm -rf /var/lib/apt/lists/* \
-    && useradd --create-home appuser
+RUN useradd --create-home appuser
 WORKDIR /app
 COPY --from=build /install /usr/local
 COPY app ./app

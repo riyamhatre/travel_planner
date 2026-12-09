@@ -148,6 +148,3 @@ resource "google_cloud_run_v2_service_iam_member" "public" {
   role     = "roles/run.invoker"
   member   = "allUsers"
 }
-
-# Optional: Memorystore Redis (via a Serverless VPC connector) for the API cache.
-# Without it the app simply runs uncached.
