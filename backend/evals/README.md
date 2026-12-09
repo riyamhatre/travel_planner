@@ -215,17 +215,29 @@ Smaller things:
 
 The organizer can now write notes for the plan ("brunch instead of lunch, done by 4pm on the last
 day"), read into settings for each day. Only the organizer can build; friends submit when they're done.
-All three evals were run on the first version of the notes (`d6b6aa5`) and again on the final
-version (`82b1312`), after the brunch fix and per-day notes:
+The evals were run on the first version of the notes (`d6b6aa5`), on the final version (`82b1312`),
+after the brunch fix and per-day notes, and again after the four notes trips were added (`a8016c3`,
+same app code as `82b1312`):
 
-| Eval | First version | Final version |
+| Eval | First version | Final version | With notes trips |
+|---|---|---|---|
+| Offline | 19 trips: no hard rule broken, 21 soft scores below `baseline.json`, in 8 trips | Same, every score identical | 23 trips: all pass, the same 21 soft scores |
+| Live | 13 trips: PASS, including the 4 veto trips | 13 trips: PASS | 17 trips: PASS, including the 4 notes trips read by the real AI |
+| Social import (59 posts) | 59 of 59 fully right (29 captions, 24 links, 6 screenshots) | 59 of 59 | 59 of 59 |
+
+Live soft scores move a little between runs because the real data changes:
+
+| Live mean | Final version (13 trips) | With notes trips (17 trips) |
 |---|---|---|
-| Offline (19 trips) | No hard rule broken. 21 soft scores below `baseline.json`, in 8 trips | Same, every score identical |
-| Live (13 trips) | PASS, every trip ok, including the 4 veto trips | PASS, every trip ok |
-| Social import (59 posts) | 59 of 59 fully right (29 captions, 24 links, 6 screenshots) | 59 of 59 fully right |
+| Interest coverage, least-covered member | 0.87 | 0.84 |
+| Interest coverage, average | 0.95 | 0.92 |
+| Member fit gap (lower is better) | 0.38 | 0.38 |
+| Stops per day | 4.3 | 4.2 |
+| Meals planned | 0.88 | 0.91 |
+| Summary passed the fact check on the first draft | 100% | 100% |
 
-Live soft scores move a little between runs because the real data changes (final run: interest
-coverage min 0.87, avg 0.95, member fit gap 0.38, 4.3 stops a day, meals planned 0.88).
+The two live runs average different trips: the notes trips have shorter days on purpose (an early
+end, a late start, a skipped dinner), which pulls stops per day down a little.
 
 The 21 lower soft scores aren't caused by the notes: the offline run gives exactly the same scores
 without them. They came with the group-voting merge (fair plans, stop swaps, short decks). Most are
