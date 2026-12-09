@@ -25,7 +25,7 @@ from datetime import date, timedelta
 from typing import Any
 from unittest.mock import patch
 
-from app import llm, prompts
+from app import llm, notes, prompts
 from app.models import Fact, Leg, Step, SubwayLine
 from app.tools import base, events, places, prices, routes, weather
 
@@ -278,6 +278,10 @@ class FakeWorld:
     # ---- LLM ------------------------------------------------------------- #
     async def json_chat(self, system: str, user: str, model: str | None = None) -> dict:
         self.llm_calls += 1
+        if system == prompts.READ_NOTES_SYSTEM:  # the scenario says what the AI would read from its notes
+            if "notes_answer" not in self.scenario.get("world", {}):
+                raise RuntimeError("Scenario has request.notes but no world.notes_answer for the offline AI")
+            return self.scenario["world"]["notes_answer"]
         if system != prompts.NARRATE_SYSTEM:
             return {}
         payload, _ = json.JSONDecoder().raw_decode(user)
@@ -288,6 +292,10 @@ class FakeWorld:
         if self.llm_calls <= self.llm_bad_drafts:
             text += " Expect a 4.9-star brunch for $17."  # numbers that are in no Fact
         return {"title": f"{len(payload['days'])} days in NYC", "narrative": text}
+
+
+class _OfflineSettings:
+    openai_api_key = "offline"
 
 
 async def _no_price(*a, **k):
@@ -317,6 +325,7 @@ def offline(scenario: dict, hood_names: dict[str, str]):
         stack.enter_context(patch.object(prices, "lookup_price", _no_price))
         stack.enter_context(patch.object(weather, "daily_forecast", _no_weather))
         stack.enter_context(patch.object(llm, "json_chat", w.json_chat))
+        stack.enter_context(patch.object(notes, "get_settings", lambda: _OfflineSettings()))  # "has a key": read notes
         stack.enter_context(patch.object(llm, "json_vision", _no_network))
         yield w
 

@@ -1,0 +1,56 @@
+{
+  "description": "Notes: 'no museums on Sunday'. The AI once read this as 'skip Sunday morning': nothing may be skipped",
+  "request": {
+    "start_location": "Times Square, New York, NY",
+    "start_date": "2027-01-09",
+    "duration_days": 2,
+    "members": [
+      {
+        "name": "A",
+        "budget_cap_usd": 250,
+        "interests": [
+          "food",
+          "museums",
+          "nature"
+        ]
+      }
+    ],
+    "notes": "no museums on Sunday"
+  },
+  "world": {
+    "notes_answer": {
+      "days": [
+        {
+          "day": 1,
+          "day_start": null,
+          "day_end": null,
+          "skip": [],
+          "brunch": false
+        },
+        {
+          "day": 2,
+          "day_start": null,
+          "day_end": null,
+          "skip": [
+            "morning"
+          ],
+          "brunch": false
+        }
+      ],
+      "avoid": [],
+      "unhandled": [
+        "no museums on Sunday"
+      ]
+    }
+  },
+  "expect": {
+    "days": 2,
+    "notes_dont_say": [
+      "no morning"
+    ],
+    "notes_unhandled": [
+      "museums"
+    ],
+    "min_stops_per_day": 3
+  }
+}

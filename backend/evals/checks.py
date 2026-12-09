@@ -14,7 +14,8 @@ from __future__ import annotations
 import re
 from collections.abc import Callable
 from dataclasses import dataclass, field
-from datetime import datetime, timedelta
+from datetime import datetime, time, timedelta
+from types import SimpleNamespace
 from typing import Any, Literal
 
 from app.itinerary import EVENT_GRACE, day_window, same_place, trip_meals
@@ -93,12 +94,16 @@ def _veto_terms(veto: str) -> set[str]:
 
 @hard("vetoes_respected")
 def vetoes_respected(ctx: Ctx) -> list[str]:
-    """No stop or day neighborhood matches any member's veto (by tag, kind or name, whole words)."""
+    """No stop or day neighborhood matches any member's veto, or anything the organizer's notes say
+    to avoid (by tag, kind or name, whole words)."""
     out = []
-    for m in ctx.req.members:
-        veto = (m.veto or "").lower()
+    avoid = ctx.req.note_rules.avoid if ctx.req.note_rules else []
+    who = [*((m.name, m.veto) for m in ctx.req.members), *(("The notes", a) for a in avoid)]
+    for name, raw in who:
+        veto = (raw or "").lower()
         if not veto:
             continue
+        m = SimpleNamespace(name=name, veto=raw)
         terms = _veto_terms(veto)
         for d in ctx.itin.days:
             if re.search(rf"\b{re.escape(d.neighborhood.lower())}\b", veto):
@@ -264,6 +269,62 @@ def scenario_expectations(ctx: Ctx) -> list[str]:
                 out.append(f"{d.date} has {len(d.stops)} stops, expected at least {n}")
     if (n := e.get("days")) is not None and len(ctx.itin.days) != n:
         out.append(f"expected {n} days, got {len(ctx.itin.days)}")
+    return out
+
+
+def _hhmm(v: str) -> time:
+    h, m = v.split(":")
+    return time(int(h), int(m))
+
+
+@hard("notes_followed")
+def notes_followed(ctx: Ctx) -> list[str]:
+    """The plan does what the organizer's notes asked, on the right days. Rules come from the
+    scenario's `expect` block; day numbers start at 1 ("3" = the third day)."""
+    e = ctx.expect
+    if not ctx.req.notes:
+        return []
+    out = []
+    warnings = ctx.itin.warnings
+    if any(w.startswith("Couldn't read your notes") for w in warnings):
+        return ["the notes couldn't be read, so the usual day was planned"]
+    applied = next((w for w in warnings if w.startswith("Following your notes")), "")
+    unhandled = next((w for w in warnings if w.startswith("Couldn't apply from your notes")), "")
+    for want in e.get("notes_say", []):
+        if want.lower() not in applied.lower():
+            out.append(f"expected the plan's notes to say {want!r}, got {applied!r}")
+    for want in e.get("notes_unhandled", []):
+        if want.lower() not in unhandled.lower():
+            out.append(f"expected {want!r} to be reported as not applied, got {unhandled!r}")
+    for bad in e.get("notes_dont_say", []):
+        if bad.lower() in applied.lower():
+            out.append(f"the plan's notes say {bad!r}, which the notes didn't ask for: {applied!r}")
+
+    def stops(n: str):
+        i = int(n) - 1
+        return [s for s in ctx.itin.days[i].stops if s.candidate.kind != "event"] if i < len(ctx.itin.days) else None
+
+    for n, t in e.get("day_ends_by", {}).items():
+        for s in stops(n) or []:
+            if s.end.time() > _hhmm(t):
+                out.append(f"day {n}: {s.candidate.name} ends at {s.end:%H:%M}, after {t}")
+    for n, t in e.get("day_starts_at_or_after", {}).items():
+        for s in stops(n) or []:
+            if s.start.time() < _hhmm(t):
+                out.append(f"day {n}: {s.candidate.name} starts at {s.start:%H:%M}, before {t}")
+    for n, t in e.get("day_runs_past", {}).items():  # the notes didn't cut this day short
+        if not any(s.end.time() > _hhmm(t) for s in stops(n) or []):
+            out.append(f"day {n} ends by {t}, but the notes didn't ask for that day to end early")
+    for n, t in e.get("no_food_from", {}).items():
+        for s in stops(n) or []:
+            if s.candidate.kind == "food" and s.start.time() >= _hhmm(t):
+                out.append(f"day {n}: {s.candidate.name} at {s.start:%H:%M}, but the notes skip that meal")
+    for n in e.get("brunch_on", []):
+        food = [s for s in stops(str(n)) or [] if s.candidate.kind == "food"]
+        if not food or food[0].start.time() >= time(12, 0):
+            out.append(f"day {n}: expected brunch before noon, first meal is " + (f"at {food[0].start:%H:%M}" if food else "missing"))
+        elif any(time(12, 0) <= s.start.time() < time(15, 0) for s in food[1:]):
+            out.append(f"day {n}: brunch and a lunch too")
     return out
 
 

@@ -64,13 +64,21 @@ A warning also fires when `app/data/fares.json` hasn't been re-checked for 90 da
     "places": [{"name": "...", "hood": "chinatown", "types": ["chinese_restaurant", "restaurant", "food"],
                 "price_level": 1, "price_usd": 30, "hours": {"days": [0,2,3,4,5,6], "open": "10:00", "close": "21:00"}}],
     "events": [{"name": "...", "hood": "harlem", "day_offset": 0, "time": "19:30"}],
-    "llm_bad_drafts": 1                                                           // LLM invents numbers N times
+    "llm_bad_drafts": 1,                                                          // LLM invents numbers N times
+    "notes_answer": {"days": [{"day": 1}, {"day": 2, "day_end": "16:00"}],      // offline: what the AI reads
+                     "avoid": ["bars"], "unhandled": []}                          // from request.notes
   },
   "expect": {
     "days": 2, "min_stops_per_day": 3,
     "must_include": ["..."], "must_not_include": ["..."], "warning_mentions": ["..."],
     "no_stops_tagged": ["nightlife"], "kinds_present": ["food"],
-    "days_in": ["harlem"], "days_not_in": ["astoria"]
+    "days_in": ["harlem"], "days_not_in": ["astoria"],
+    // organizer notes (request.notes). Day numbers start at 1; times are "HH:MM"
+    "notes_say": ["the last day", "ends by 4:00 PM"],  // in "Following your notes: ..."
+    "notes_dont_say": ["every day"], "notes_unhandled": ["pizza"],  // in "Couldn't apply from your notes: ..."
+    "day_ends_by": {"2": "16:00"}, "day_starts_at_or_after": {"2": "12:00"},
+    "day_runs_past": {"1": "17:00"},                    // this day wasn't cut short by mistake
+    "no_food_from": {"1": "17:00"}, "brunch_on": [1, 2]
   },
   "live": false,                    // skip in --live (e.g. it relies on fake places)
   "known_issue": "why it fails"     // optional, see below
@@ -227,10 +235,27 @@ travel share (1). The trips are `veto_nightlife` and `monday_closures` (4 each),
 `big_group_fairness` and `long_trip_variety` (1 each). `baseline.json` wasn't updated: someone should
 check in the report whether these plans are really worse before running `--update-baseline`.
 
-No eval trip uses notes yet. The notes are covered by `tests/test_notes.py` and were tried on real
-notes with the real AI (gpt-4o-mini). That found three problems, now fixed and tested: the AI sometimes
-returned the days in another format, read "before 4pm" as 15:59, and read "no museums on Sunday" as
-skipping Sunday morning (a part of the day is now skipped only if the notes mention it).
+Trying real notes with the real AI (gpt-4o-mini) found three problems, now fixed and tested: the AI
+sometimes returned the days in another format, read "before 4pm" as 15:59, and read "no museums on
+Sunday" as skipping Sunday morning (a part of the day is now skipped only if the notes mention it).
+
+### Trips with organizer notes (added December 8, 2026)
+
+Four eval trips now have notes, checked by the `notes_followed` rule (and `vetoes_respected` for
+what the notes say to avoid). The eval reads the notes the same way creating a trip does. Offline,
+the scenario's `world.notes_answer` stands in for the AI; live, gpt-4o-mini reads the real words, so
+a prompt or model change that misreads notes fails the live run.
+
+| Trip | Notes | Checks |
+|---|---|---|
+| `notes_last_day_early` | "the last day finish before 4pm" (3 days) | Only day 3 ends by 4pm; days 1-2 run past 5pm |
+| `notes_brunch_every_day_no_bars` | "brunch instead of lunch every day, and no bars" | Brunch before noon both days, no lunch too, no bars |
+| `notes_different_days` | "no dinner on the first day, start at noon on Sunday. we love pizza" | No dinner Saturday, Sunday starts at noon, "pizza" reported as not applied |
+| `notes_no_inferred_skip` | "no museums on Sunday" | Nothing skipped, reported as not applied |
+
+All four pass offline and live. To be sure the rule catches mistakes, it was also run against broken
+versions: the old "every day ends at 4pm" bug, a planner that ignores notes, no guard against inferred
+skips, and an AI that misses "no bars" or the brunch. Each one failed the rule.
 
 ### Known and open
 - **Pixiee Meals** (known hard case): the post names it only as `@pixieemealss`. The app ignores handles

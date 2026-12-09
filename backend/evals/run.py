@@ -29,6 +29,7 @@ from app.discovery import load_neighborhoods, rank_neighborhoods
 from app.intake.screenshot import verify_all
 from app.intake.text import ExtractedPlace
 from app.models import Swipe, TripRequest
+from app.notes import read_notes
 from app.scoring import vote_tally
 from app.verifier import verify
 
@@ -89,7 +90,7 @@ async def build_ctx(sc: dict, mode: str, notes: list[str] | None = None) -> Ctx:
 
     world = offline(sc, hood_names) if mode == "offline" else nullcontext()
     with world, patch.object(pipeline, "verify", recording_verify):
-        req = TripRequest(**sc["request"])
+        req = await read_notes(TripRequest(**sc["request"]))  # like POST /trips: notes become settings
         tally = vote_tally(_swipes(sc, mode, notes))
         ranked = await rank_neighborhoods(req, tally)
         if not ranked:

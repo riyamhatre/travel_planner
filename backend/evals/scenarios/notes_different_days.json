@@ -1,0 +1,67 @@
+{
+  "description": "Notes: 'no dinner on the first day, start at noon on Sunday. we love pizza'. Each day gets only its own change",
+  "request": {
+    "start_location": "Times Square, New York, NY",
+    "start_date": "2027-01-09",
+    "duration_days": 2,
+    "members": [
+      {
+        "name": "A",
+        "budget_cap_usd": 250,
+        "interests": [
+          "food",
+          "museums"
+        ],
+        "cuisines": [
+          "pizza"
+        ]
+      }
+    ],
+    "notes": "no dinner on the first day, start at noon on Sunday. we love pizza"
+  },
+  "world": {
+    "notes_answer": {
+      "days": [
+        {
+          "day": 1,
+          "day_start": null,
+          "day_end": null,
+          "skip": [
+            "dinner"
+          ],
+          "brunch": false
+        },
+        {
+          "day": 2,
+          "day_start": "12:00",
+          "day_end": null,
+          "skip": [],
+          "brunch": false
+        }
+      ],
+      "avoid": [],
+      "unhandled": [
+        "we love pizza"
+      ]
+    }
+  },
+  "expect": {
+    "days": 2,
+    "no_food_from": {
+      "1": "17:00"
+    },
+    "day_starts_at_or_after": {
+      "2": "12:00"
+    },
+    "notes_say": [
+      "no dinner",
+      "starts at 12:00 PM"
+    ],
+    "notes_unhandled": [
+      "pizza"
+    ],
+    "notes_dont_say": [
+      "every day"
+    ]
+  }
+}

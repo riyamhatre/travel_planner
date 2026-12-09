@@ -1,0 +1,66 @@
+{
+  "description": "Notes: 'the last day finish before 4pm' on a 3-day trip. Only the last day ends early",
+  "request": {
+    "start_location": "Times Square, New York, NY",
+    "start_date": "2027-01-09",
+    "duration_days": 3,
+    "members": [
+      {
+        "name": "A",
+        "budget_cap_usd": 300,
+        "interests": [
+          "food",
+          "museums",
+          "nature"
+        ]
+      }
+    ],
+    "notes": "the last day finish before 4pm"
+  },
+  "world": {
+    "notes_answer": {
+      "days": [
+        {
+          "day": 1,
+          "day_start": null,
+          "day_end": null,
+          "skip": [],
+          "brunch": false
+        },
+        {
+          "day": 2,
+          "day_start": null,
+          "day_end": null,
+          "skip": [],
+          "brunch": false
+        },
+        {
+          "day": 3,
+          "day_start": null,
+          "day_end": "16:00",
+          "skip": [],
+          "brunch": false
+        }
+      ],
+      "avoid": [],
+      "unhandled": []
+    }
+  },
+  "expect": {
+    "days": 3,
+    "day_ends_by": {
+      "3": "16:00"
+    },
+    "day_runs_past": {
+      "1": "17:00",
+      "2": "17:00"
+    },
+    "notes_say": [
+      "the last day",
+      "ends by 4:00 PM"
+    ],
+    "notes_dont_say": [
+      "every day"
+    ]
+  }
+}

@@ -1,0 +1,119 @@
+{
+  "description": "Notes: 'brunch instead of lunch every day, and no bars' on a 2-day trip of nightlife fans",
+  "request": {
+    "start_location": "Union Square, New York, NY",
+    "start_date": "2027-01-09",
+    "duration_days": 2,
+    "members": [
+      {
+        "name": "A",
+        "budget_cap_usd": 200,
+        "interests": [
+          "food",
+          "nightlife",
+          "cafes"
+        ]
+      },
+      {
+        "name": "B",
+        "budget_cap_usd": 200,
+        "interests": [
+          "food",
+          "nightlife"
+        ]
+      }
+    ],
+    "notes": "brunch instead of lunch every day, and no bars"
+  },
+  "votes": [
+    {
+      "member": "A",
+      "item": "west-village",
+      "action": "like"
+    },
+    {
+      "member": "B",
+      "item": "west-village",
+      "action": "like"
+    },
+    {
+      "member": "A",
+      "item": "chelsea",
+      "action": "like"
+    },
+    {
+      "member": "B",
+      "item": "chelsea",
+      "action": "like"
+    }
+  ],
+  "world": {
+    "places": [
+      {
+        "name": "Village Brunch Club",
+        "hood": "west-village",
+        "types": [
+          "american_restaurant",
+          "restaurant",
+          "food"
+        ],
+        "price_level": 1,
+        "hours": {
+          "open": "09:00",
+          "close": "16:00"
+        }
+      },
+      {
+        "name": "Chelsea Morning Plates",
+        "hood": "chelsea",
+        "types": [
+          "american_restaurant",
+          "restaurant",
+          "food"
+        ],
+        "price_level": 1,
+        "hours": {
+          "open": "09:00",
+          "close": "16:00"
+        }
+      }
+    ],
+    "notes_answer": {
+      "days": [
+        {
+          "day": 1,
+          "day_start": null,
+          "day_end": null,
+          "skip": [],
+          "brunch": true
+        },
+        {
+          "day": 2,
+          "day_start": null,
+          "day_end": null,
+          "skip": [],
+          "brunch": true
+        }
+      ],
+      "avoid": [
+        "bars"
+      ],
+      "unhandled": []
+    }
+  },
+  "expect": {
+    "days": 2,
+    "brunch_on": [
+      1,
+      2
+    ],
+    "no_stops_tagged": [
+      "nightlife"
+    ],
+    "notes_say": [
+      "every day",
+      "brunch instead of lunch",
+      "avoiding bars"
+    ]
+  }
+}
