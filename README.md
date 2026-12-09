@@ -119,6 +119,16 @@ The itinerary evals are 23 sample trips (budgets, vetoes, votes, closures, socia
 
 Offline, each trip includes the AI's answer, so the run is free and always the same. Live, gpt-4o-mini reads the real notes, so a prompt or model change that misreads them fails before deploy.
 
+**Latest run** (December 8, 2026, on `main` at `a8016c3`, the code that's deployed):
+
+| Eval | Result |
+|---|---|
+| Offline (23 trips) | All pass. 21 soft scores are below the baseline; they came with the Dec 7 group-voting merge and need a look (see the eval README) |
+| Live (17 trips, real Google, OpenAI and events data) | All pass, including the 4 notes trips |
+| Social import (59 real posts) | 59 of 59 fully right |
+
+Live averages: members get 92% of their interests covered by at least one stop (84% for the least-covered member of each trip), 4.2 stops a day, 91% of meals planned, and every AI summary passed the fact check on its first draft.
+
 ## API keys
 
 | Key | Where | Notes |
