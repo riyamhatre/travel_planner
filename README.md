@@ -6,9 +6,20 @@
 
 **Live app:** https://traveltogether-staging-uxawrjsfca-ue.a.run.app
 
+**Presentation and demo video:** https://www.youtube.com/watch?v=KW-uY7INIaM
+
 Planning a day out means jumping between Google Maps, social media, event sites, restaurant apps and transit apps, while the group chat never decides. General AI planners invent travel times and prices and can't guarantee a budget. TravelTogether lets a group plan real NYC itineraries together, and every plan stays within the budget.
 
 **Scope:** the five boroughs only. Trips start and end in NYC. Subway, local buses and walking only.
+
+## Team and contributions
+
+| Name | Built | Key files |
+|---|---|---|
+| **Riya Mhatre** | Core app: FastAPI backend, web UI, GCP infrastructure with Terraform, CI/CD pipeline | `app/main.py`, `app/static/`, `infra/`, `.gitlab-ci.yml` |
+| **Jiwon Bae** | Prices and subway fares, social import, organizer notes, the eval suite and the live deploy | `app/fares.py`, `app/intake/`, `app/notes.py`, `evals/` |
+| **Yeonji Baek** | Fair group planning, stop swaps, learning tastes from a short swipe deck, meal budgets | `app/fairness.py`, `app/swap.py`, `app/taste.py` |
+| **Nami Jain** | Product vision, problem definition, MVP scope, API research, system workflow, evaluation metrics and project roadmap | proposal and slides (TravelTogether) |
 
 ## Features
 
