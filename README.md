@@ -94,7 +94,8 @@ backend/
   scripts/smoke_test.py  checks every data source with your real keys
   Dockerfile, requirements.txt, .env.example
 infra/                   Terraform (Artifact Registry, Cloud Run, Secret Manager, Firestore)
-.gitlab-ci.yml           CI/CD pipeline
+.github/workflows/ci.yml CI on GitHub: lint, Terraform validate, tests, offline evals
+.gitlab-ci.yml           full CI/CD pipeline (adds build + deploy to GCP)
 docker-compose.yml       local app + Redis cache
 ```
 
@@ -160,7 +161,7 @@ The live app runs as the `staging` stack in the Google Cloud project `ieor4577-5
 
 ### Deploy the current `main` by hand
 
-This GitHub repo isn't connected to the GitLab pipeline, so deploys are run by hand (needs Owner access to the project and `gcloud auth login`):
+CI on GitHub checks every push, and deploys are run by hand (needs Owner access to the project and `gcloud auth login`):
 
 ```bash
 SHA=$(git rev-parse --short HEAD)
@@ -192,6 +193,8 @@ echo -n "sk-..." | gcloud secrets versions add openai-api-key-staging --data-fil
 
 Deploy staging first: it creates the shared Firestore database.
 
-### CI/CD (GitLab)
+### CI/CD
 
-`.gitlab-ci.yml` runs lint, Terraform validate, tests and the offline evals on every push, then builds with Cloud Build, deploys staging with smoke tests, and deploys prod with a manual button. The live evals are a manual button too. To use it, add `GCP_PROJECT_ID`, `GCP_SA_KEY` (base64 service-account JSON) and `TF_STATE_BUCKET` as GitLab CI/CD variables.
+**GitHub Actions** (`.github/workflows/ci.yml`, runs on every push and pull request): lint, Terraform validate, unit tests and the offline evals. A broken hard rule in the evals fails the run; soft scores below the baseline only warn. The eval report is attached to each run. It needs no API keys or GCP access.
+
+**GitLab** (`.gitlab-ci.yml`, the full pipeline): the same checks, then builds with Cloud Build, deploys staging with smoke tests, and deploys prod with a manual button. The live evals are a manual button too. To use it, add `GCP_PROJECT_ID`, `GCP_SA_KEY` (base64 service-account JSON) and `TF_STATE_BUCKET` as GitLab CI/CD variables.
