@@ -1,5 +1,6 @@
 """The eval harness itself: scenarios run cleanly, and every hard check really catches
 the problem it's named after (a check that always passes is worse than none)."""
+
 import asyncio
 import copy
 from datetime import timedelta
@@ -145,17 +146,25 @@ from evals.imports import score_case  # noqa: E402
 
 
 def test_import_score_right_branch_and_alias():
-    exp = [{"name": "Joe's Pizza", "address_contains": "Carmine"},
-           {"name": "The Metropolitan Museum of Art", "aliases": ["The Met"]}]
-    s = score_case(exp, ["Joe's Pizza", "The Met"],
-                   [("Joe's Pizza", "7 Carmine St, New York, NY"), ("The Metropolitan Museum of Art", "1000 5th Ave")])
+    exp = [
+        {"name": "Joe's Pizza", "address_contains": "Carmine"},
+        {"name": "The Metropolitan Museum of Art", "aliases": ["The Met"]},
+    ]
+    s = score_case(
+        exp,
+        ["Joe's Pizza", "The Met"],
+        [("Joe's Pizza", "7 Carmine St, New York, NY"), ("The Metropolitan Museum of Art", "1000 5th Ave")],
+    )
     assert s["ok"] and s["saved_right"] == 2 and not s["wrong_saves"]
 
 
 def test_import_score_wrong_branch_and_wrong_save():
     exp = [{"name": "Joe's Pizza", "address_contains": "Carmine"}]
-    s = score_case(exp, ["Joe's Pizza", "Aritzia"],
-                   [("Joe's Pizza", "1435 Broadway, New York, NY"), ("Aritzia", "524 Broadway, New York, NY")])
+    s = score_case(
+        exp,
+        ["Joe's Pizza", "Aritzia"],
+        [("Joe's Pizza", "1435 Broadway, New York, NY"), ("Aritzia", "524 Broadway, New York, NY")],
+    )
     assert not s["ok"] and s["missed"] == ["Joe's Pizza"] and s["wrong_saves"] == ["Aritzia"]
 
 
@@ -185,7 +194,8 @@ def test_import_places_combines_links_caption_and_images(monkeypatch):
     monkeypatch.setattr(screenshot, "extract_from_images", images)
     monkeypatch.setattr(screenshot, "verify_all", verify)
     extracted, verified, notices = asyncio.run(
-        social.import_places("https://www.tiktok.com/@a/video/1 Katz's", [b"img"]))
+        social.import_places("https://www.tiktok.com/@a/video/1 Katz's", [b"img"])
+    )
     assert [e.name for e in extracted] == ["Nom Wah", "Katz's", "From image"]
     assert len(verified) == 3 and notices == []
 
@@ -197,26 +207,43 @@ def test_same_trip_gives_same_plan_on_every_server():
     import subprocess
     import sys
 
-    code = ("import asyncio,json,logging; logging.disable(50)\n"
-            "from evals.run import load_scenarios, run_scenario\n"
-            "sc = load_scenarios(['long_trip_variety', 'big_group_fairness'])\n"
-            "print(json.dumps([asyncio.run(run_scenario(s, 'offline')).get('plan') for s in sc]))")
+    code = (
+        "import asyncio,json,logging; logging.disable(50)\n"
+        "from evals.run import load_scenarios, run_scenario\n"
+        "sc = load_scenarios(['long_trip_variety', 'big_group_fairness'])\n"
+        "print(json.dumps([asyncio.run(run_scenario(s, 'offline')).get('plan') for s in sc]))"
+    )
     outs = set()
     for seed in ("1", "2", "3"):
         env = {**os.environ, "PYTHONHASHSEED": seed}
-        out = subprocess.run([sys.executable, "-c", code], env=env, capture_output=True, text=True, check=True,
-                             cwd=os.path.dirname(os.path.dirname(__file__))).stdout
+        out = subprocess.run(
+            [sys.executable, "-c", code],
+            env=env,
+            capture_output=True,
+            text=True,
+            check=True,
+            cwd=os.path.dirname(os.path.dirname(__file__)),
+        ).stdout
         outs.add(json.dumps(json.loads(out)))
     assert len(outs) == 1
 
 
 def test_alias_belongs_to_the_expect_before_it():
     from evals.imports import parse_expected
-    got = parse_expected([("expect", "Deluxe Green Bo @ Bayard"), ("expect", "Shanghai 21 @ Mott"),
-                          ("alias", "Shangai 21"), ("expect", "Mimi Cheng's")])
-    assert got == [{"name": "Deluxe Green Bo", "address_contains": "Bayard"},
-                   {"name": "Shanghai 21", "address_contains": "Mott", "aliases": ["Shangai 21"]},
-                   {"name": "Mimi Cheng's"}]
+
+    got = parse_expected(
+        [
+            ("expect", "Deluxe Green Bo @ Bayard"),
+            ("expect", "Shanghai 21 @ Mott"),
+            ("alias", "Shangai 21"),
+            ("expect", "Mimi Cheng's"),
+        ]
+    )
+    assert got == [
+        {"name": "Deluxe Green Bo", "address_contains": "Bayard"},
+        {"name": "Shanghai 21", "address_contains": "Mott", "aliases": ["Shangai 21"]},
+        {"name": "Mimi Cheng's"},
+    ]
     assert parse_expected([("expect", "none")]) == []
     assert isinstance(parse_expected([("alias", "x")]), str)
     assert isinstance(parse_expected([("expect", "none"), ("expect", "Katz's")]), str)
@@ -225,6 +252,11 @@ def test_alias_belongs_to_the_expect_before_it():
 
 def test_also_ok_places_are_not_wrong_saves():
     from evals.imports import score_case
-    s = score_case([{"name": "Zaab Zaab"}], ["Zaab Zaab", "Tangram"], [("Zaab Zaab", ""), ("Tangram", "")],
-                   also_ok=[{"name": "Tangram"}])
+
+    s = score_case(
+        [{"name": "Zaab Zaab"}],
+        ["Zaab Zaab", "Tangram"],
+        [("Zaab Zaab", ""), ("Tangram", "")],
+        also_ok=[{"name": "Tangram"}],
+    )
     assert s["ok"] and s["wrong_saves"] == []

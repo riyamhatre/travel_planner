@@ -1,4 +1,5 @@
 """Group trips through the API: friends' votes stay separate and everyone gets the plan."""
+
 import re
 
 import pytest
@@ -63,7 +64,10 @@ def test_decks_are_short_and_varied(client):
 def test_new_friends_interests_get_cards(client):
     trip_id = client.post("/trips", json=TRIP).json()["trip_id"]
     before = {c["id"] for c in client.get(f"/trips/{trip_id}/places", params={"hood": "harlem"}).json()}
-    client.post(f"/trips/{trip_id}/members", json={"name": "Ben", "budget_cap_usd": 60, "interests": ["cafes"], "cuisines": ["thai"]})
+    client.post(
+        f"/trips/{trip_id}/members",
+        json={"name": "Ben", "budget_cap_usd": 60, "interests": ["cafes"], "cuisines": ["thai"]},
+    )
     after = client.get(f"/trips/{trip_id}/places", params={"hood": "harlem"}).json()
     assert any(c["kind"] == "cafe" for c in after)
     assert before <= {c["id"] for c in after}  # cards Ana is swiping on don't vanish
@@ -134,6 +138,8 @@ def test_friends_submit_when_done(client):
     client.post(f"/trips/{trip_id}/members", json={"name": "Ben", "budget_cap_usd": 60})
     assert client.get(f"/trips/{trip_id}").json()["submitted"] == []
     assert client.post(f"/trips/{trip_id}/submit", json={"member": "ben"}).json() == {"submitted": ["Ben"]}
-    assert client.post(f"/trips/{trip_id}/submit", json={"member": "Ben"}).json() == {"submitted": ["Ben"]}  # twice: once
+    assert client.post(f"/trips/{trip_id}/submit", json={"member": "Ben"}).json() == {
+        "submitted": ["Ben"]
+    }  # twice: once
     assert client.get(f"/trips/{trip_id}").json()["submitted"] == ["Ben"]
     assert client.post(f"/trips/{trip_id}/submit", json={"member": "Zoe"}).status_code == 404

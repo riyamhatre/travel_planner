@@ -13,6 +13,7 @@ is recorded, so the UI can say what was changed and why.
 
 `travel` is passed in (Google Routes in production, a fake in tests).
 """
+
 from __future__ import annotations
 
 import math
@@ -199,12 +200,14 @@ class Budget:
 def _where(c: Candidate) -> Place:
     return (c.lat, c.lng) if c.lat is not None and c.lng is not None else (c.address or c.name)
 
+
 def _km(a: Place, b: Place) -> float:
     if not (isinstance(a, tuple) and isinstance(b, tuple)):
         return 0.0
     lat1, lng1, lat2, lng2 = map(math.radians, (*a, *b))
     h = math.sin((lat2 - lat1) / 2) ** 2 + math.cos(lat1) * math.cos(lat2) * math.sin((lng2 - lng1) / 2) ** 2
     return 6371 * 2 * math.asin(math.sqrt(h))
+
 
 def _round_up(dt: datetime, minutes: int = 5) -> datetime:
     extra = (-dt.minute) % minutes
@@ -305,10 +308,18 @@ async def schedule(
             share = (budget.day_left - budget.fare_reserve) / max(len(slots), 1) - budget.fare_reserve
             for t in slots:
                 options = sorted(
-                    (c for c in ordered
-                     if c.kind == "food" and c.price_known and c.score > -50 and c.neighborhood_id in (hood_id, None)
-                     and c.id not in taken and not repeat(c) and not (vary_cuisine and c.cuisine in cuisines)
-                     and is_open(c.open_periods, t, t + timedelta(hours=c.duration_hours))),
+                    (
+                        c
+                        for c in ordered
+                        if c.kind == "food"
+                        and c.price_known
+                        and c.score > -50
+                        and c.neighborhood_id in (hood_id, None)
+                        and c.id not in taken
+                        and not repeat(c)
+                        and not (vary_cuisine and c.cuisine in cuisines)
+                        and is_open(c.open_periods, t, t + timedelta(hours=c.duration_hours))
+                    ),
                     key=lambda c: c.cost_per_person_usd,
                 )
                 if options:
@@ -330,7 +341,9 @@ async def schedule(
                     continue
                 leg = await travel(here, _where(ev), clock, here_name, ev.name, f"d{d}.{len(plan.stops)}")
                 if not leg or leg.out_of_scope or leg.duration_min > req.max_travel_min:
-                    notes.append(f"Skipped {ev.name}: can't get there within {req.max_travel_min} min by subway or bus.")
+                    notes.append(
+                        f"Skipped {ev.name}: can't get there within {req.max_travel_min} min by subway or bus."
+                    )
                     continue
                 if clock + timedelta(minutes=leg.duration_min) > ev.fixed_start + EVENT_GRACE:
                     continue
@@ -372,7 +385,9 @@ async def schedule(
                     continue
                 if c.neighborhood_id not in (hood_id, None):
                     continue
-                if not budget.can_afford(c.cost_per_person_usd if c.price_known else 0, fare, any_day=c.required, keep=set_aside):
+                if not budget.can_afford(
+                    c.cost_per_person_usd if c.price_known else 0, fare, any_day=c.required, keep=set_aside
+                ):
                     continue
                 tries += 1
                 leg = await travel(here, _where(c), clock, here_name, c.name, f"d{d}.{len(plan.stops)}")
@@ -381,7 +396,9 @@ async def schedule(
                     used.add(c.id)
                     continue
                 if leg.duration_min > req.max_travel_min:
-                    notes.append(f"Skipped {c.name}: {leg.duration_min} min away, over your {req.max_travel_min}-min limit.")
+                    notes.append(
+                        f"Skipped {c.name}: {leg.duration_min} min away, over your {req.max_travel_min}-min limit."
+                    )
                     continue
                 start = _round_up(max(clock + timedelta(minutes=leg.duration_min), at))
                 end = start + timedelta(hours=c.duration_hours)
@@ -389,7 +406,9 @@ async def schedule(
                     continue
                 if not is_open(c.open_periods, start, end):
                     continue
-                if not budget.can_afford(c.cost_per_person_usd if c.price_known else 0, leg.fare_usd, any_day=c.required, keep=set_aside):
+                if not budget.can_afford(
+                    c.cost_per_person_usd if c.price_known else 0, leg.fare_usd, any_day=c.required, keep=set_aside
+                ):
                     continue
                 plan.stops.append(ItineraryStop(candidate=c, start=start, end=end, leg_in=leg))
                 budget.spend(c, leg)

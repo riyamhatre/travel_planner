@@ -8,6 +8,7 @@
 
 Plain arithmetic, no LLM: the same votes always give the same result.
 """
+
 from __future__ import annotations
 
 from collections.abc import Callable, Iterable

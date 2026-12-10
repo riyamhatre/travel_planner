@@ -8,6 +8,7 @@ money for more stops. Every draft is scored for every member, and drafts are com
 Drafts use estimated travel times (arithmetic, no API calls). Only the best ones are then
 planned with real subway routes, and one replaces the normal plan only if it's still better.
 """
+
 from __future__ import annotations
 
 from collections.abc import Iterable
@@ -27,6 +28,7 @@ UNKNOWN_TRAVEL_MIN = 30
 @dataclass(frozen=True)
 class Lens:
     """Whose missing interests a draft favors. No members = whoever is least happy so far."""
+
     members: frozenset[str] = frozenset()
     thrifty: bool = False
 

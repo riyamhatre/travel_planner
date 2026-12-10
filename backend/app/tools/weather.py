@@ -1,4 +1,5 @@
 """Weather via Open-Meteo (free, no API key)."""
+
 from __future__ import annotations
 
 from datetime import date

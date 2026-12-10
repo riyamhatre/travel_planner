@@ -1,4 +1,5 @@
 """Shared types + text extraction for social imports."""
+
 from __future__ import annotations
 
 from pydantic import BaseModel

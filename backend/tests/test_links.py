@@ -75,8 +75,12 @@ def _page(item):
 
 
 def test_tiktok_caption_and_tagged_location():
-    html = _page({"desc": "Joe's Pizza in Ridgewood 🍕 #joespizza",
-                  "poi": {"name": "Joe's Pizza Ridgewood", "address": "66-53 Forest Ave, Ridgewood, NY 11385"}})
+    html = _page(
+        {
+            "desc": "Joe's Pizza in Ridgewood 🍕 #joespizza",
+            "poi": {"name": "Joe's Pizza Ridgewood", "address": "66-53 Forest Ave, Ridgewood, NY 11385"},
+        }
+    )
     assert parse_tiktok_page(html) == (
         "Joe's Pizza in Ridgewood 🍕 #joespizza\nTagged location: Joe's Pizza Ridgewood, 66-53 Forest Ave, Ridgewood, NY 11385"
     )

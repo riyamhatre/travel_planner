@@ -7,6 +7,7 @@
 A trip is stored as one JSON document:
   {request, swipes[], saved[], destinations[], candidates[], itinerary, created_at}
 """
+
 from __future__ import annotations
 
 import uuid
@@ -52,8 +53,10 @@ class FirestoreStore:
 
     async def create(self, data: dict) -> str:
         trip_id = uuid.uuid4().hex[:8]
-        await self._db.collection(self.COLLECTION).document(trip_id).set(
-            {**data, "created_at": datetime.now(UTC).isoformat()}
+        await (
+            self._db.collection(self.COLLECTION)
+            .document(trip_id)
+            .set({**data, "created_at": datetime.now(UTC).isoformat()})
         )
         return trip_id
 

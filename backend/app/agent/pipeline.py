@@ -1,13 +1,14 @@
 """Itinerary pipeline:
 
-  pick days' neighborhoods (votes, then ranking)
-  -> gather places + events in them (+ the group's social saves)
-  -> score with interests, cuisines, vetoes and votes
-  -> schedule day by day with real subway/bus legs, hours, budget, travel limit
-  -> draft alternatives and keep the one that is fairest to the whole group (fairness.py)
-  -> LLM writes a short summary using ONLY numbers from the receipts
-  -> verifier rejects any ungrounded number (one retry, then a plain summary)
+pick days' neighborhoods (votes, then ranking)
+-> gather places + events in them (+ the group's social saves)
+-> score with interests, cuisines, vetoes and votes
+-> schedule day by day with real subway/bus legs, hours, budget, travel limit
+-> draft alternatives and keep the one that is fairest to the whole group (fairness.py)
+-> LLM writes a short summary using ONLY numbers from the receipts
+-> verifier rejects any ungrounded number (one retry, then a plain summary)
 """
+
 from __future__ import annotations
 
 import json
@@ -36,6 +37,7 @@ PRICE_CHECK_ROUNDS = 3  # a new price can swap in a new stop, which then needs c
 def pick_day_neighborhoods(ranked: list[Neighborhood], tally: dict[str, Counter], days: int) -> list[Neighborhood]:
     """Liked neighborhoods first (by votes), then the best-ranked ones. 'Liked' means the
     group leans yes: more likes + saves than dislikes, so one fan can't outvote three."""
+
     def votes(n: Neighborhood) -> tuple[int, int]:
         t = tally.get(n.id) or Counter()
         return t["like"] + t["save"], t["dislike"]
@@ -57,11 +59,14 @@ def pick_day_neighborhoods(ranked: list[Neighborhood], tally: dict[str, Counter]
 
 async def narrate(itin: Itinerary, facts: list[Fact]) -> tuple[str, str, list[str]]:
     stops = [
-        {"day": i + 1, "area": d.neighborhood, "stops": [s.candidate.name for s in d.stops]} for i, d in enumerate(itin.days)
+        {"day": i + 1, "area": d.neighborhood, "stops": [s.candidate.name for s in d.stops]}
+        for i, d in enumerate(itin.days)
     ]
     fact_lines = [{"key": f.key, "value": f.value} for f in facts]
     total = itin.total_cost_per_person_usd
-    if any(not s.candidate.price_known for d in itin.days for s in d.stops):  # not the real total: don't let the AI quote it
+    if any(
+        not s.candidate.price_known for d in itin.days for s in d.stops
+    ):  # not the real total: don't let the AI quote it
         total, fact_lines = None, [f for f in fact_lines if f["key"] != "trip.total_usd"]
     payload = json.dumps({"days": stops, "total_usd": total, "FACTS": fact_lines}, default=str)
     warnings: list[str] = []
@@ -107,7 +112,9 @@ def stop_notes(stops: list[Candidate], saved: list[Candidate]) -> list[str]:
     unpriced = [c.name for c in stops if not c.price_known]
     if unpriced:
         notes.append(
-            "Price not available, not in the total: " + ", ".join(unpriced) + ". Check before you go: your real total may be higher."
+            "Price not available, not in the total: "
+            + ", ".join(unpriced)
+            + ". Check before you go: your real total may be higher."
         )
     return notes
 
@@ -174,7 +181,9 @@ async def build_itinerary(
         picks = preselect(ordered, req, fare or 0)
 
         async def draft(travel_fn, lens=None, rules=None):
-            return await schedule(req, day_hoods, ordered, travel_fn, fare, fare_rules=rules, lens=lens, preselected=picks)
+            return await schedule(
+                req, day_hoods, ordered, travel_fn, fare, fare_rules=rules, lens=lens, preselected=picks
+            )
 
         def rank(result) -> tuple:
             return plan_rank(result[0], req, favorites)

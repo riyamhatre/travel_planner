@@ -3,6 +3,7 @@
 This API returns no ticket prices, so event costs are marked unknown: they are
 shown with a ticket link and flagged, never silently counted as free.
 """
+
 from __future__ import annotations
 
 import textwrap

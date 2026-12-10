@@ -22,8 +22,18 @@ def req(**kw):
 def cand(id, kind, cost=10.0, hood="dumbo", minutes_away=15, hours=1.0, periods=None, score=1.0, **kw):
     # encode distance in lat so the fake travel function can read it back
     return Candidate(
-        id=id, name=id, kind=kind, cost_per_person_usd=cost, duration_hours=hours, neighborhood_id=hood,
-        lat=40.7 + minutes_away / 10000, lng=-73.99, open_periods=periods or [], score=score, tags={"museums"}, **kw,
+        id=id,
+        name=id,
+        kind=kind,
+        cost_per_person_usd=cost,
+        duration_hours=hours,
+        neighborhood_id=hood,
+        lat=40.7 + minutes_away / 10000,
+        lng=-73.99,
+        open_periods=periods or [],
+        score=score,
+        tags={"museums"},
+        **kw,
     )
 
 
@@ -31,8 +41,14 @@ def fake_travel(fare=3.0):
     async def travel(origin, dest, depart, from_name, to_name, key):
         mins = round((dest[0] - 40.7) * 10000) if isinstance(dest, tuple) else 20
         mode = "WALK" if mins <= 10 else "SUBWAY"
-        return Leg(from_name=from_name, to_name=to_name, duration_min=mins,
-                   fare_usd=0.0 if mode == "WALK" else fare, steps=[Step(mode=mode, minutes=mins)])
+        return Leg(
+            from_name=from_name,
+            to_name=to_name,
+            duration_min=mins,
+            fare_usd=0.0 if mode == "WALK" else fare,
+            steps=[Step(mode=mode, minutes=mins)],
+        )
+
     return travel
 
 
@@ -56,7 +72,9 @@ def test_never_exceeds_budget():
     pool = [cand(f"m{i}", "activity", cost=30) for i in range(5)] + [cand(f"f{i}", "food", cost=25) for i in range(4)]
     days, costs, _ = run(req(), pool)
     spent = sum(s.candidate.cost_per_person_usd for d in days for s in d.stops)
-    fares = sum((s.leg_in.fare_usd or 0) for d in days for s in d.stops) + sum((d.leg_home.fare_usd or 0) for d in days if d.leg_home)
+    fares = sum((s.leg_in.fare_usd or 0) for d in days for s in d.stops) + sum(
+        (d.leg_home.fare_usd or 0) for d in days if d.leg_home
+    )
     assert spent + fares <= 100
     assert costs.total == round(spent + fares, 2)
 
@@ -70,7 +88,9 @@ def test_respects_max_travel_time_and_records_why():
 
 
 def test_skips_closed_places():
-    closed_sat = [{"open": {"day": 1, "hour": 9, "minute": 0}, "close": {"day": 1, "hour": 17, "minute": 0}}]  # Mondays only
+    closed_sat = [
+        {"open": {"day": 1, "hour": 9, "minute": 0}, "close": {"day": 1, "hour": 17, "minute": 0}}
+    ]  # Mondays only
     pool = [cand("monday-museum", "activity", periods=closed_sat, score=9), cand("open-museum", "activity")]
     days, _, _ = run(req(), pool)
     names = [s.candidate.name for s in days[0].stops]
@@ -78,8 +98,7 @@ def test_skips_closed_places():
 
 
 def test_event_lands_at_its_start_time():
-    show = cand("show", "event", cost=0, price_known=False, hours=2,
-                fixed_start=datetime(2026, 12, 5, 19, 0))
+    show = cand("show", "event", cost=0, price_known=False, hours=2, fixed_start=datetime(2026, 12, 5, 19, 0))
     pool = [show, cand("lunch", "food"), cand("dinner", "food")]
     days, _, _ = run(req(), pool)
     ev = [s for s in days[0].stops if s.candidate.id == "show"]
@@ -87,7 +106,9 @@ def test_event_lands_at_its_start_time():
 
 
 def test_stops_are_in_time_order_and_within_the_day():
-    pool = [cand(f"a{i}", "activity") for i in range(4)] + [cand(f"f{i}", "food") for i in range(3)] + [cand("c", "cafe")]
+    pool = (
+        [cand(f"a{i}", "activity") for i in range(4)] + [cand(f"f{i}", "food") for i in range(3)] + [cand("c", "cafe")]
+    )
     days, _, _ = run(req(), pool)
     stops = days[0].stops
     assert all(a.end <= b.start for a, b in zip(stops, stops[1:], strict=False))
@@ -140,15 +161,20 @@ def test_imported_place_still_respects_travel_limit():
 
 
 def test_no_chain_branch_twice():
-    pool = [cand("Champion Pizza Ditmars", "food", score=5), cand("Champion Pizza", "food", score=4),
-            cand("Other Diner", "food", score=1)]
+    pool = [
+        cand("Champion Pizza Ditmars", "food", score=5),
+        cand("Champion Pizza", "food", score=4),
+        cand("Other Diner", "food", score=1),
+    ]
     days, _, _ = run(req(), pool)
     names = [s.candidate.name for d in days for s in d.stops]
     assert sum(n.startswith("Champion Pizza") for n in names) == 1
 
 
 def test_repeat_event_not_scheduled_twice():
-    ev = lambda id, day, h: cand(id, "event", cost=0, fixed_start=datetime.combine(day, time(h)), hours=1.0, price_known=False)  # noqa: E731
+    def ev(id, day, h):
+        return cand(id, "event", cost=0, fixed_start=datetime.combine(day, time(h)), hours=1.0, price_known=False)
+
     first = ev("ev1", SAT, 13)
     first.name = "Flip Circus"
     second = ev("ev2", SAT + timedelta(days=1), 13)
@@ -163,10 +189,16 @@ def _meals(days):
 
 
 def _food_pool():
-    return [cand("Pizza A", "food", score=5, cuisine="pizza"), cand("Pizza B", "food", score=4.5, cuisine="pizza"),
-            cand("Pizza C", "food", score=4, cuisine="pizza"), cand("Pizza D", "food", score=3.5, cuisine="pizza"),
-            cand("Thai A", "food", score=1, cuisine="thai"), cand("Thai B", "food", score=0.9, cuisine="thai"),
-            cand("Taco A", "food", score=0.8, cuisine="mexican"), cand("Taco B", "food", score=0.7, cuisine="mexican")]
+    return [
+        cand("Pizza A", "food", score=5, cuisine="pizza"),
+        cand("Pizza B", "food", score=4.5, cuisine="pizza"),
+        cand("Pizza C", "food", score=4, cuisine="pizza"),
+        cand("Pizza D", "food", score=3.5, cuisine="pizza"),
+        cand("Thai A", "food", score=1, cuisine="thai"),
+        cand("Thai B", "food", score=0.9, cuisine="thai"),
+        cand("Taco A", "food", score=0.8, cuisine="mexican"),
+        cand("Taco B", "food", score=0.7, cuisine="mexican"),
+    ]
 
 
 def _member(cuisines):
@@ -208,7 +240,10 @@ def test_one_day_searches_only_two_cuisines():
 
 def test_multi_day_rotates_through_all_picks():
     assert cuisine_plan(req(duration_days=3, members=_member(FIVE)), 3) == [
-        ["pizza", "chinese"], ["thai", "mexican"], ["indian", "pizza"]]
+        ["pizza", "chinese"],
+        ["thai", "mexican"],
+        ["indian", "pizza"],
+    ]
 
 
 def test_same_neighborhood_two_days_gets_four_meals_worth():
@@ -238,8 +273,12 @@ def test_required_place_may_use_later_days_share():
 
 def test_every_member_gets_a_stop_they_care_about():
     """Parks score higher here, but the museum fan should still get a museum when it fits."""
-    r = req(members=[Member(name="Park fan", budget_cap_usd=100, interests=[Interest.nature]),
-                     Member(name="Art fan", budget_cap_usd=100, interests=[Interest.museums])])
+    r = req(
+        members=[
+            Member(name="Park fan", budget_cap_usd=100, interests=[Interest.nature]),
+            Member(name="Art fan", budget_cap_usd=100, interests=[Interest.museums]),
+        ]
+    )
     parks = [cand(f"park{i}", "activity", cost=0, score=2.0) for i in range(4)]  # a clear but ordinary lead
     for p in parks:
         p.tags = {"nature"}
@@ -253,8 +292,12 @@ def _names(days):
 
 
 def test_expensive_activity_does_not_cost_the_group_its_meals():
-    pool = [cand("observatory", "activity", cost=44, score=5), cand("free-museum", "activity", cost=0),
-            cand("lunch", "food", cost=20), cand("dinner", "food", cost=20)]
+    pool = [
+        cand("observatory", "activity", cost=44, score=5),
+        cand("free-museum", "activity", cost=0),
+        cand("lunch", "food", cost=20),
+        cand("dinner", "food", cost=20),
+    ]
     names = _names(run(req(members=[Member(name="Riya", budget_cap_usd=70)]), pool)[0])
     assert {"lunch", "dinner", "free-museum"} <= set(names) and "observatory" not in names
     rich = req(members=[Member(name="Riya", budget_cap_usd=150)])
@@ -268,14 +311,22 @@ def test_fancy_lunch_leaves_money_for_dinner():
 
 
 def test_saves_for_a_cheap_dinner_when_most_restaurants_are_pricey():
-    pool = [cand("exhibit", "activity", cost=25, score=5), cand("tacos", "food", cost=20), cand("noodles", "food", cost=20),
-            *(cand(f"bistro{i}", "food", cost=70) for i in range(10))]
+    pool = [
+        cand("exhibit", "activity", cost=25, score=5),
+        cand("tacos", "food", cost=20),
+        cand("noodles", "food", cost=20),
+        *(cand(f"bistro{i}", "food", cost=70) for i in range(10)),
+    ]
     names = _names(run(req(members=[Member(name="Riya", budget_cap_usd=65)]), pool)[0])
     assert {"tacos", "noodles"} <= set(names) and "exhibit" not in names
 
 
 def test_tiny_budget_still_gets_one_meal_and_says_so():
-    pool = [cand("noodles", "food", cost=18), cand("tacos", "food", cost=18), cand("museum", "activity", cost=15, score=5)]
+    pool = [
+        cand("noodles", "food", cost=18),
+        cand("tacos", "food", cost=18),
+        cand("museum", "activity", cost=15, score=5),
+    ]
     days, _, notes = run(req(members=[Member(name="Riya", budget_cap_usd=30)]), pool)
     assert len(_names(days)) == 1 and _names(days)[0] in ("noodles", "tacos")
     assert any("couldn't fit one meal" in n for n in notes)

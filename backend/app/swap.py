@@ -4,6 +4,7 @@ A replacement must be open, within the travel limit and the budget, and leave en
 for the rest of the day. Later stops may move a little, but none is dropped and events
 still start on time.
 """
+
 from __future__ import annotations
 
 import asyncio
@@ -33,7 +34,9 @@ REPLACES = {
 
 
 def find_stop(itin: Itinerary, stop_id: str) -> tuple[int, int] | None:
-    return next(((d, i) for d, day in enumerate(itin.days) for i, s in enumerate(day.stops) if s.candidate.id == stop_id), None)
+    return next(
+        ((d, i) for d, day in enumerate(itin.days) for i, s in enumerate(day.stops) if s.candidate.id == stop_id), None
+    )
 
 
 def add_up(itin: Itinerary, fare_rules: dict | None) -> None:
@@ -70,7 +73,9 @@ async def try_swap(itin: Itinerary, d: int, i: int, new: Candidate, req: TripReq
     start = _round_up(max(clock + timedelta(minutes=leg_in.duration_min), stop.start))
     end = start + timedelta(hours=new.duration_hours)
     if after:
-        leg = await routes.directions(_where(new), _where(after.candidate), end, new.name, after.candidate.name, f"d{d}.{i + 1}")
+        leg = await routes.directions(
+            _where(new), _where(after.candidate), end, new.name, after.candidate.name, f"d{d}.{i + 1}"
+        )
         if not ok(leg):
             return None
         after.leg_in = leg
@@ -102,8 +107,15 @@ async def try_swap(itin: Itinerary, d: int, i: int, new: Candidate, req: TripReq
 
 
 async def swap_options(
-    itin: Itinerary, d: int, i: int, req: TripRequest, hoods: list[Neighborhood],
-    tally: dict[str, Counter], saved: list[Candidate], taste: Taste | None, only: str | None = None,
+    itin: Itinerary,
+    d: int,
+    i: int,
+    req: TripRequest,
+    hoods: list[Neighborhood],
+    tally: dict[str, Counter],
+    saved: list[Candidate],
+    taste: Taste | None,
+    only: str | None = None,
 ) -> list[tuple[Candidate, Itinerary]]:
     """Best replacements for one stop, each with the plan it would give. `only`: just this place."""
     day, old = itin.days[d], itin.days[d].stops[i].candidate
@@ -113,7 +125,9 @@ async def swap_options(
     names = list(dict.fromkeys(x.neighborhood for x in itin.days))
     where = names.index(day.neighborhood)
     hood = next((h for h in hoods if h.name == day.neighborhood), None)
-    found = await discover_places(req, hood, tally, saved_ids, cuisine_plan(req, len(names))[where], taste) if hood else []
+    found = (
+        await discover_places(req, hood, tally, saved_ids, cuisine_plan(req, len(names))[where], taste) if hood else []
+    )
     for c in saved:
         c.score, c.required = score_candidate(c, req, tally, saved_ids, taste), True
     eaten = {s.candidate.cuisine for s in day.stops if s.candidate.kind == "food" and s.candidate.id != old.id} - {None}
@@ -122,18 +136,35 @@ async def swap_options(
     prev = _where(day.stops[i - 1].candidate if i else old)
 
     def rank(c: Candidate) -> float:
-        return (c.score + COVERAGE_BONUS * sum(happiness([*others, c], req)) + SAME_KIND_BONUS * (c.kind == old.kind)
-                - KM_PENALTY * _km(prev, _where(c)))
+        return (
+            c.score
+            + COVERAGE_BONUS * sum(happiness([*others, c], req))
+            + SAME_KIND_BONUS * (c.kind == old.kind)
+            - KM_PENALTY * _km(prev, _where(c))
+        )
 
     pool = [
-        c for c in {c.id: c for c in (*found, *saved)}.values()
-        if c.kind in REPLACES[old.kind] and c.score > -50 and c.id != old.id and only in (None, c.id)
-        and not any(c.id == o.id or same_place(c.name, o.name) for o in others) and c.cuisine not in eaten
+        c
+        for c in {c.id: c for c in (*found, *saved)}.values()
+        if c.kind in REPLACES[old.kind]
+        and c.score > -50
+        and c.id != old.id
+        and only in (None, c.id)
+        and not any(c.id == o.id or same_place(c.name, o.name) for o in others)
+        and c.cuisine not in eaten
     ]
-    spare = itin.budget_per_person_usd - itin.total_cost_per_person_usd + (old.cost_per_person_usd if old.price_known else 0)
+    spare = (
+        itin.budget_per_person_usd
+        - itin.total_cost_per_person_usd
+        + (old.cost_per_person_usd if old.price_known else 0)
+    )
     start = day.stops[i].start
-    pool = [c for c in pool if (not c.price_known or c.cost_per_person_usd <= spare + 1e-9)
-            and is_open(c.open_periods, start, start + timedelta(minutes=30))]
+    pool = [
+        c
+        for c in pool
+        if (not c.price_known or c.cost_per_person_usd <= spare + 1e-9)
+        and is_open(c.open_periods, start, start + timedelta(minutes=30))
+    ]
     pool = sorted(pool, key=rank, reverse=True)[:MAX_CHECKED]
     fits: list[tuple[Candidate, Itinerary]] = []
     for k in range(0, len(pool), OPTIONS):

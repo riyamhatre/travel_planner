@@ -17,6 +17,7 @@ API:  POST /trips                         create a trip (organizer's preferences
       GET  /trips/{id}/swap?stop=ID       up to 3 places that could replace one stop
       POST /trips/{id}/swap               replace it
 """
+
 from __future__ import annotations
 
 import hashlib
@@ -122,7 +123,14 @@ def _saved(trip: dict) -> list[Candidate]:
 async def create_trip(req: TripRequest) -> dict:
     req = await read_notes(req)  # the organizer's notes become settings once, here
     trip_id = await get_store().create(
-        {"request": req.model_dump(mode="json"), "swipes": [], "saved": [], "destinations": None, "places": {}, "itinerary": None}
+        {
+            "request": req.model_dump(mode="json"),
+            "swipes": [],
+            "saved": [],
+            "destinations": None,
+            "places": {},
+            "itinerary": None,
+        }
     )
     return {"trip_id": trip_id, "invite_path": f"/join/{trip_id}"}
 
@@ -319,7 +327,9 @@ async def _swaps(trip: dict, stop_id: str, only: str | None = None) -> list[tupl
     at = find_stop(itin, stop_id) if itin else None
     if not at:
         raise HTTPException(404, "That stop isn't in the plan anymore.")
-    hoods = {n.id: n for n in load_neighborhoods()} | {n["id"]: Neighborhood(**n) for n in trip.get("destinations") or []}
+    hoods = {n.id: n for n in load_neighborhoods()} | {
+        n["id"]: Neighborhood(**n) for n in trip.get("destinations") or []
+    }
     return await swap_options(
         itin, *at, _req(trip), list(hoods.values()), _tally(trip), _saved(trip), taste.learn(_swipes(trip)), only
     )
@@ -329,7 +339,10 @@ async def _swaps(trip: dict, stop_id: str, only: str | None = None) -> list[tupl
 async def swap_choices(trip_id: str, stop: str) -> list[dict]:
     trip = await _trip(trip_id)
     found = await _swaps(trip, stop)
-    return [{"candidate": c.model_dump(mode="json"), "total_cost_per_person_usd": p.total_cost_per_person_usd} for c, p in found]
+    return [
+        {"candidate": c.model_dump(mode="json"), "total_cost_per_person_usd": p.total_cost_per_person_usd}
+        for c, p in found
+    ]
 
 
 @app.post("/trips/{trip_id}/swap", response_model=Itinerary)

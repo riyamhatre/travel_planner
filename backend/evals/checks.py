@@ -9,6 +9,7 @@
 Checks are written independently of the app's own logic where possible, so a
 bug in the app isn't hidden by the same bug in the check.
 """
+
 from __future__ import annotations
 
 import re
@@ -61,14 +62,20 @@ def hard(name: str, modes: tuple[str, ...] = ("offline", "live")):
     def deco(fn):
         REGISTRY.append(Check(name, fn, "hard", modes=modes))
         return fn
+
     return deco
 
 
-def soft(name: str, better: Literal["higher", "lower", "info"] = "info", tol: float = 0.05,
-         modes: tuple[str, ...] = ("offline", "live")):
+def soft(
+    name: str,
+    better: Literal["higher", "lower", "info"] = "info",
+    tol: float = 0.05,
+    modes: tuple[str, ...] = ("offline", "live"),
+):
     def deco(fn):
         REGISTRY.append(Check(name, fn, "soft", better=better, tol=tol, modes=modes))
         return fn
+
     return deco
 
 
@@ -81,9 +88,19 @@ def _named(name: str, wanted: str) -> bool:
 # --------------------------------------------------------------------------- #
 # Everyday words people type in a veto -> the app's interest tags
 VETO_SYNONYMS = {
-    "bar": "nightlife", "bars": "nightlife", "club": "nightlife", "clubs": "nightlife", "drinking": "nightlife",
-    "museum": "museums", "park": "nature", "parks": "nature", "hiking": "nature",
-    "shops": "shopping", "malls": "shopping", "coffee": "cafes", "cafe": "cafes",
+    "bar": "nightlife",
+    "bars": "nightlife",
+    "club": "nightlife",
+    "clubs": "nightlife",
+    "drinking": "nightlife",
+    "museum": "museums",
+    "park": "nature",
+    "parks": "nature",
+    "hiking": "nature",
+    "shops": "shopping",
+    "malls": "shopping",
+    "coffee": "cafes",
+    "cafe": "cafes",
 }
 
 
@@ -137,8 +154,10 @@ def _open(periods: list[dict], start: datetime, end: datetime) -> bool:
     """Independent re-implementation: is [start, end] inside one opening period?"""
     if not periods:
         return True
+
     def minute_of_week(day: int, h: int, m: int) -> int:
         return day * 1440 + h * 60 + m
+
     gday = (start.weekday() + 1) % 7
     s = minute_of_week(gday, start.hour, start.minute)
     length = int((end - start).total_seconds() // 60)
@@ -219,8 +238,11 @@ def saves_planned_or_explained(ctx: Ctx) -> list[str]:
     """A social save is either in the plan or named in a warning, never silently dropped."""
     planned = {s.candidate.id for s in ctx.stops}
     text = " ".join(ctx.itin.warnings)
-    return [f"saved place {c.name} was dropped without a warning" for c in ctx.saved
-            if c.id not in planned and c.name not in text]
+    return [
+        f"saved place {c.name} was dropped without a warning"
+        for c in ctx.saved
+        if c.id not in planned and c.name not in text
+    ]
 
 
 @hard("narrative_grounded")
@@ -322,7 +344,10 @@ def notes_followed(ctx: Ctx) -> list[str]:
     for n in e.get("brunch_on", []):
         food = [s for s in stops(str(n)) or [] if s.candidate.kind == "food"]
         if not food or food[0].start.time() >= time(12, 0):
-            out.append(f"day {n}: expected brunch before noon, first meal is " + (f"at {food[0].start:%H:%M}" if food else "missing"))
+            out.append(
+                f"day {n}: expected brunch before noon, first meal is "
+                + (f"at {food[0].start:%H:%M}" if food else "missing")
+            )
         elif any(time(12, 0) <= s.start.time() < time(15, 0) for s in food[1:]):
             out.append(f"day {n}: brunch and a lunch too")
     return out

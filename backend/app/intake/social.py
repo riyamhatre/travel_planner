@@ -3,6 +3,7 @@
 Shared by the API (POST /trips/{id}/import) and the import evals, so the evals
 always measure exactly what users get.
 """
+
 from __future__ import annotations
 
 from . import links, screenshot

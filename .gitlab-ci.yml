@@ -33,7 +33,7 @@ lint:
   stage: lint
   script:
     - ruff check .
-    - ruff format --check . || echo "Run 'ruff format .' locally"  # make strict once the team has formatted
+    - ruff format --check .
 
 terraform-validate:
   stage: lint

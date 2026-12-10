@@ -7,6 +7,7 @@ Pure Python so it runs anywhere. If the candidate pool grows large or you add
 constraints (opening hours, ordering), swap in OR-Tools CP-SAT behind the same
 `optimize()` signature.
 """
+
 from __future__ import annotations
 
 import math

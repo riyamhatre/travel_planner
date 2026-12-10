@@ -4,6 +4,7 @@ Used to (1) find restaurants, cafes, parks, museums etc. in a neighborhood,
 (2) resolve neighborhood centers, and (3) verify places extracted from social
 media so a place only enters a trip if Google confirms it exists in NYC.
 """
+
 from __future__ import annotations
 
 import re
@@ -70,19 +71,49 @@ TYPICAL_TOUR_USD = 35  # guided tours: Google just calls them "tourist_attractio
 
 def _is_shop(primary: str | None) -> bool:
     """By primary type only: museums with a gift shop also list "store"."""
-    return bool(primary) and (primary.endswith(("_store", "_market")) or primary in {"store", "market", "shopping_mall"})
+    return bool(primary) and (
+        primary.endswith(("_store", "_market")) or primary in {"store", "market", "shopping_mall"}
+    )
+
 
 # Google restaurant types -> the cuisines users pick in the app. Other "<x>_restaurant"
 # types (greek, peruvian...) keep their own name, so variety checks still work.
 _CUISINE_ALIASES = {
-    "sushi": "japanese", "ramen": "japanese",
+    "sushi": "japanese",
+    "ramen": "japanese",
     "vegan": "vegetarian",
     "dim_sum": "chinese",
 }
-_GENERIC_RESTAURANT = {"restaurant", "fast_food", "family", "fine_dining", "buffet", "brunch", "breakfast",
-                       "lunch", "dinner", "diner", "food_court", "bar_and_grill"}
-_CUISINE_WORDS = ["pizza", "sushi", "ramen", "taco", "halal", "thai", "chinese", "mexican",
-                  "italian", "japanese", "korean", "indian", "vegetarian", "vegan"]
+_GENERIC_RESTAURANT = {
+    "restaurant",
+    "fast_food",
+    "family",
+    "fine_dining",
+    "buffet",
+    "brunch",
+    "breakfast",
+    "lunch",
+    "dinner",
+    "diner",
+    "food_court",
+    "bar_and_grill",
+}
+_CUISINE_WORDS = [
+    "pizza",
+    "sushi",
+    "ramen",
+    "taco",
+    "halal",
+    "thai",
+    "chinese",
+    "mexican",
+    "italian",
+    "japanese",
+    "korean",
+    "indian",
+    "vegetarian",
+    "vegan",
+]
 
 
 def cuisine_of(types: list[str], primary: str | None = None, name: str = "") -> str | None:
@@ -110,7 +141,9 @@ def in_nyc(lat: float | None, lng: float | None, address: str | None = None) -> 
     require a New York State address when we have one."""
     if lat is None or lng is None:
         return False
-    if not (NYC_BOUNDS["lat"][0] <= lat <= NYC_BOUNDS["lat"][1] and NYC_BOUNDS["lng"][0] <= lng <= NYC_BOUNDS["lng"][1]):
+    if not (
+        NYC_BOUNDS["lat"][0] <= lat <= NYC_BOUNDS["lat"][1] and NYC_BOUNDS["lng"][0] <= lng <= NYC_BOUNDS["lng"][1]
+    ):
         return False
     if lng < -74.03 and lat > 40.652:  # Jersey City, Hoboken, Bayonne...
         return False
@@ -172,10 +205,25 @@ def describe(p: dict) -> tuple[str | None, str | None]:
 # Google sometimes answers "things to do" with buildings nobody visits for fun
 # ("One Vanderbilt", an office tower, next to the SUMMIT observatory inside it).
 _NOT_A_STOP = {
-    "business_center", "corporate_office", "coworking_space", "real_estate_agency", "apartment_building",
-    "apartment_complex", "condominium_complex", "housing_complex", "hotel", "lodging", "parking", "parking_lot",
-    "parking_garage", "gas_station",
-    "convenience_store", "grocery_store", "supermarket", "drugstore", "pharmacy",  # errands, not outings
+    "business_center",
+    "corporate_office",
+    "coworking_space",
+    "real_estate_agency",
+    "apartment_building",
+    "apartment_complex",
+    "condominium_complex",
+    "housing_complex",
+    "hotel",
+    "lodging",
+    "parking",
+    "parking_lot",
+    "parking_garage",
+    "gas_station",
+    "convenience_store",
+    "grocery_store",
+    "supermarket",
+    "drugstore",
+    "pharmacy",  # errands, not outings
 }
 
 
@@ -208,7 +256,12 @@ def to_candidate(p: dict, kind: str, tags: set[str], neighborhood_id: str | None
     ]
     if p.get("rating") is not None:
         facts.append(
-            Fact(key=f"place.{pid}.rating", value=f"{p['rating']} ({p.get('userRatingCount', 0)} reviews)", source=src, url=url)
+            Fact(
+                key=f"place.{pid}.rating",
+                value=f"{p['rating']} ({p.get('userRatingCount', 0)} reviews)",
+                source=src,
+                url=url,
+            )
         )
     hours = (p.get("regularOpeningHours") or {}).get("weekdayDescriptions")
     if hours:
@@ -216,7 +269,7 @@ def to_candidate(p: dict, kind: str, tags: set[str], neighborhood_id: str | None
 
     cost, cost_src = _price(p)
     # parks, plazas etc. with no price info are free; for restaurants/bars unknown means unknown
-        # Public parks and plazas with no price info are free. Anything else with no
+    # Public parks and plazas with no price info are free. Anything else with no
     # price (museums, attractions, restaurants) stays UNKNOWN, never assumed free.
     types = set(p.get("types", []))
     paid_types = {"museum", "art_gallery", "amusement_park", "aquarium", "zoo", "tourist_attraction", "movie_theater"}
@@ -268,11 +321,68 @@ def to_candidate(p: dict, kind: str, tags: set[str], neighborhood_id: str | None
 # Words that say what kind of place it is, not which one: sharing only these doesn't make
 # two names the same place ("Prosperity Dumpling" is not "Tasty Dumpling").
 _GENERIC_NAME_WORDS = {
-    "the", "a", "an", "of", "and", "at", "on", "in", "nyc", "new", "york", "ny", "brooklyn", "manhattan", "queens",
-    "restaurant", "restaurants", "cafe", "cafes", "coffee", "bar", "bars", "pub", "grill", "kitchen", "house", "shop",
-    "deli", "delicatessen", "bakery", "pizza", "pizzeria", "dumpling", "dumplings", "noodle", "noodles", "ramen", "sushi",
-    "tacos", "taqueria", "burger", "burgers", "bagel", "bagels", "tea", "parlor", "diner", "bistro", "eatery", "co",
-    "museum", "park", "garden", "gallery", "market", "store", "club", "lounge", "hall", "center", "centre", "nyc's",
+    "the",
+    "a",
+    "an",
+    "of",
+    "and",
+    "at",
+    "on",
+    "in",
+    "nyc",
+    "new",
+    "york",
+    "ny",
+    "brooklyn",
+    "manhattan",
+    "queens",
+    "restaurant",
+    "restaurants",
+    "cafe",
+    "cafes",
+    "coffee",
+    "bar",
+    "bars",
+    "pub",
+    "grill",
+    "kitchen",
+    "house",
+    "shop",
+    "deli",
+    "delicatessen",
+    "bakery",
+    "pizza",
+    "pizzeria",
+    "dumpling",
+    "dumplings",
+    "noodle",
+    "noodles",
+    "ramen",
+    "sushi",
+    "tacos",
+    "taqueria",
+    "burger",
+    "burgers",
+    "bagel",
+    "bagels",
+    "tea",
+    "parlor",
+    "diner",
+    "bistro",
+    "eatery",
+    "co",
+    "museum",
+    "park",
+    "garden",
+    "gallery",
+    "market",
+    "store",
+    "club",
+    "lounge",
+    "hall",
+    "center",
+    "centre",
+    "nyc's",
 }
 
 
@@ -312,11 +422,47 @@ def name_matches(query: str, google_name: str) -> bool:
 
 # Google results that are areas, not places you can visit as a stop ("Flushing", "Chinatown")
 AREA_TYPES = {
-    "locality", "sublocality", "sublocality_level_1", "sublocality_level_2", "neighborhood", "political",
-    "administrative_area_level_1", "administrative_area_level_2", "colloquial_area", "postal_code", "country",
+    "locality",
+    "sublocality",
+    "sublocality_level_1",
+    "sublocality_level_2",
+    "neighborhood",
+    "political",
+    "administrative_area_level_1",
+    "administrative_area_level_2",
+    "colloquial_area",
+    "postal_code",
+    "country",
 }  # not "route": the Staten Island Ferry is one
-_STREET_FILLER = {"st", "street", "ave", "avenue", "blvd", "boulevard", "rd", "road", "pl", "place", "fl", "floor",
-                  "ste", "suite", "new", "york", "ny", "nyc", "usa", "e", "w", "n", "s", "east", "west", "north", "south"}
+_STREET_FILLER = {
+    "st",
+    "street",
+    "ave",
+    "avenue",
+    "blvd",
+    "boulevard",
+    "rd",
+    "road",
+    "pl",
+    "place",
+    "fl",
+    "floor",
+    "ste",
+    "suite",
+    "new",
+    "york",
+    "ny",
+    "nyc",
+    "usa",
+    "e",
+    "w",
+    "n",
+    "s",
+    "east",
+    "west",
+    "north",
+    "south",
+}
 
 
 def is_area(p: dict) -> bool:
@@ -334,11 +480,14 @@ def address_matches(hint: str | None, google_address: str | None) -> bool:
     streets = [w for w in h if not any(ch.isdigit() for ch in w) and w not in _STREET_FILLER]
     if numbers:
         return numbers[0] in g and (not streets or streets[0] in g)
-    return bool(streets) and streets[0] in g and any(x in g for x in ("st", "ave", "blvd", "pl", "rd", "street", "avenue"))
+    return (
+        bool(streets) and streets[0] in g and any(x in g for x in ("st", "ave", "blvd", "pl", "rd", "street", "avenue"))
+    )
 
 
-async def find_branches(name: str, area_hint: str = "New York, NY", address: str | None = None,
-                        near: tuple[float, float] | None = None) -> list[dict]:
+async def find_branches(
+    name: str, area_hint: str = "New York, NY", address: str | None = None, near: tuple[float, float] | None = None
+) -> list[dict]:
     """Every Google result that IS the named place in NYC (one per branch for chains), best
     first. If the post gave an address or street that fits one branch, only that one.
     `near`: search around this point (the post's other places) to surface the local branch."""
@@ -351,8 +500,11 @@ async def find_branches(name: str, area_hint: str = "New York, NY", address: str
             continue
         if name_matches(name, (p.get("displayName") or {}).get("text", "")):
             out.append(p)
-    at_address = [p for p in out if address_matches(address, p.get("formattedAddress"))
-                  or address_matches(area_hint, p.get("formattedAddress"))]
+    at_address = [
+        p
+        for p in out
+        if address_matches(address, p.get("formattedAddress")) or address_matches(area_hint, p.get("formattedAddress"))
+    ]
     if at_address:
         return at_address[:1]
     # "Russ & Daughters Cafe" is the cafe, not the "Russ & Daughters" shop down the street

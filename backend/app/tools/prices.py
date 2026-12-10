@@ -9,6 +9,7 @@ Grounding rules (the LLM never supplies an unsourced fact):
 Otherwise the price stays unknown ("Price n/a"). Results, including "not
 found", are cached per place in Redis for 30 days so each place costs one lookup.
 """
+
 from __future__ import annotations
 
 import asyncio
@@ -87,10 +88,7 @@ async def lookup_price(name: str, address: str | None) -> dict | None:
         input=PROMPT.format(name=name, address=address or "New York, NY"),
     )
     searched = [
-        s.url
-        for o in resp.output
-        if o.type == "web_search_call"
-        for s in (getattr(o.action, "sources", None) or [])
+        s.url for o in resp.output if o.type == "web_search_call" for s in (getattr(o.action, "sources", None) or [])
     ]
     return parse_answer(resp.output_text, searched)
 
@@ -123,7 +121,12 @@ def apply_price(c: Candidate, found: dict) -> None:
     c.price_known = True
     c.price_basis = "web_estimate"
     c.facts.append(
-        Fact(key=f"place.{c.id}.cost_usd", value=found["price_usd"], source=f"{SOURCE}: \"{found['quote']}\"", url=found["source_url"])
+        Fact(
+            key=f"place.{c.id}.cost_usd",
+            value=found["price_usd"],
+            source=f'{SOURCE}: "{found["quote"]}"',
+            url=found["source_url"],
+        )
     )
 
 
@@ -133,8 +136,11 @@ def apply_typical(c: Candidate) -> None:
     c.price_known = True
     c.price_basis = "typical"
     c.facts.append(
-        Fact(key=f"place.{c.id}.cost_usd", value=c.cost_per_person_usd,
-             source="Assumed: typical NYC price. No ticket price found, actual cost may differ")
+        Fact(
+            key=f"place.{c.id}.cost_usd",
+            value=c.cost_per_person_usd,
+            source="Assumed: typical NYC price. No ticket price found, actual cost may differ",
+        )
     )
 
 
@@ -144,8 +150,11 @@ async def check_planned(stops: list[Candidate], checked: set[str]) -> bool:
     price changed, which means the plan has to be rebuilt. `checked`: ids already tried."""
     if not get_settings().openai_api_key:
         return False
-    todo = [c for c in stops if c.kind in ("activity", "event") and c.id not in checked
-            and (not c.price_known or c.price_basis == "typical")]
+    todo = [
+        c
+        for c in stops
+        if c.kind in ("activity", "event") and c.id not in checked and (not c.price_known or c.price_basis == "typical")
+    ]
     checked.update(c.id for c in todo)
     changed = False
     for c, found in zip(todo, await asyncio.gather(*(_cached_lookup(c) for c in todo)), strict=True):

@@ -6,6 +6,7 @@
 2. discover_places: restaurants, cafes, parks, museums, bars and live events in
    a neighborhood, filtered by the group's interests, cuisines and price level.
 """
+
 from __future__ import annotations
 
 import asyncio
@@ -90,7 +91,10 @@ async def rank_neighborhoods(req: TripRequest, tally: dict[str, Counter]) -> lis
 
 
 async def discover_places(
-    req: TripRequest, hood: Neighborhood, tally: dict[str, Counter], saved_ids: set[str],
+    req: TripRequest,
+    hood: Neighborhood,
+    tally: dict[str, Counter],
+    saved_ids: set[str],
     cuisines: list[str] | None = None,  # which cuisines to search here (default: first 3 picks)
     taste: Taste | None = None,
 ) -> list[Candidate]:
@@ -101,17 +105,21 @@ async def discover_places(
 
     # Meals are always needed; cuisine picks shape the search
     picks = req.cuisines[:3] if cuisines is None else cuisines
-    for cuisine in (picks or ["restaurants"]):
+    for cuisine in picks or ["restaurants"]:
         q = "restaurants" if cuisine == "restaurants" else f"{cuisine} restaurants"
         # Google's top 10 can all be pricey (Midtown: $50-90 each), so a tight budget also
         # searches the cheapest level, or there is no lunch the group could afford
         tight = req.budget_per_person_usd / req.duration_days < TIGHT_DAILY_BUDGET_USD
         for level in sorted({req.max_price_level, 1} if tight else {req.max_price_level}, reverse=True):
-            jobs.append((f"{q} {where}", "food", {"food"}, MEAL_HOURS, level, None if cuisine == "restaurants" else cuisine))
+            jobs.append(
+                (f"{q} {where}", "food", {"food"}, MEAL_HOURS, level, None if cuisine == "restaurants" else cuisine)
+            )
     for interest in sorted(req.interests):  # sorted: same trip -> same plan, on every server
         if interest in INTEREST_QUERIES:
             text, kind, hours, price_filter = INTEREST_QUERIES[interest]
-            jobs.append((f"{text} {where}", kind, {interest}, hours, req.max_price_level if price_filter else None, None))
+            jobs.append(
+                (f"{text} {where}", kind, {interest}, hours, req.max_price_level if price_filter else None, None)
+            )
 
     async def run(job):
         text, kind, tags, hours, price_level, cuisine = job

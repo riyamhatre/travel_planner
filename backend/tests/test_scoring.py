@@ -44,8 +44,12 @@ def test_last_swipe_per_member_wins():
 def test_likes_raise_and_dislikes_lower_scores():
     r = req()
     base = score_neighborhood(hood(), r, {})
-    liked = score_neighborhood(hood(), r, vote_tally([Swipe(member="Sam", item_id="dumbo", kind="destination", action="like")]))
-    disliked = score_neighborhood(hood(), r, vote_tally([Swipe(member="Sam", item_id="dumbo", kind="destination", action="dislike")]))
+    liked = score_neighborhood(
+        hood(), r, vote_tally([Swipe(member="Sam", item_id="dumbo", kind="destination", action="like")])
+    )
+    disliked = score_neighborhood(
+        hood(), r, vote_tally([Swipe(member="Sam", item_id="dumbo", kind="destination", action="dislike")])
+    )
     assert disliked < base < liked
 
 
@@ -95,8 +99,11 @@ def test_cuisine_bonus_uses_type_not_just_name():
     from app.models import Candidate, Interest, Member, TripRequest
     from app.scoring import score_candidate
 
-    r = TripRequest(start_location="Columbia", start_date="2026-12-05",
-                    members=[Member(name="A", budget_cap_usd=50, interests=[Interest.food], cuisines=["chinese", "pizza"])])
+    r = TripRequest(
+        start_location="Columbia",
+        start_date="2026-12-05",
+        members=[Member(name="A", budget_cap_usd=50, interests=[Interest.food], cuisines=["chinese", "pizza"])],
+    )
     nan_xiang = Candidate(id="n", name="Nan Xiang", kind="food", tags={"food"}, cuisine="chinese")
     joes = Candidate(id="j", name="Joe's Pizza", kind="food", tags={"food"}, cuisine="pizza")
     assert score_candidate(nan_xiang, r, {}, set()) == score_candidate(joes, r, {}, set())

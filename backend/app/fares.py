@@ -14,6 +14,7 @@ itinerary is fixed, `charge_rides` re-prices each ride in time order:
 
 Source: app/data/fares.json (copied from mta.info).
 """
+
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -63,8 +64,7 @@ def charge_rides(rides: list[tuple[datetime, Leg]], rules: dict) -> list[Charge]
         for t, mode in entries(leg, depart):
             if cap_start is None or t - cap_start >= timedelta(days=cap_days):
                 cap_start, cap_spent = t, 0.0  # first tap starts a new cap window
-            if (transfer_left and paid_at and t - paid_at <= window
-                    and not (last_mode == "SUBWAY" and mode == "SUBWAY")):
+            if transfer_left and paid_at and t - paid_at <= window and not (last_mode == "SUBWAY" and mode == "SUBWAY"):
                 transfer_left = False
                 reasons.append("free transfer")
             elif cap is not None and cap_spent >= cap - 1e-9:
@@ -79,8 +79,13 @@ def charge_rides(rides: list[tuple[datetime, Leg]], rules: dict) -> list[Charge]
         if not reasons:
             out.append(Charge(0.0, "Walking route"))
             continue
-        url = rules.get("transfer_url") if "free transfer" in reasons else rules.get("cap_url") if any(
-            r.startswith("weekly") for r in reasons) else rules.get("url")
+        url = (
+            rules.get("transfer_url")
+            if "free transfer" in reasons
+            else rules.get("cap_url")
+            if any(r.startswith("weekly") for r in reasons)
+            else rules.get("url")
+        )
         out.append(Charge(round(usd, 2), "MTA fare rules: " + " + ".join(reasons), url))
     return out
 

@@ -4,6 +4,7 @@ All tools return `Fact`s, never bare values, so provenance travels with data.
 Responses are cached in Redis (keyed by URL + params) to save API spend and
 make the demo fast. If Redis isn't running, caching is skipped quietly.
 """
+
 from __future__ import annotations
 
 import hashlib

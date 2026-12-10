@@ -1,4 +1,5 @@
 """Thin OpenAI wrapper. The LLM only CHOOSES and EXPLAINS; it never supplies facts."""
+
 from __future__ import annotations
 
 import base64

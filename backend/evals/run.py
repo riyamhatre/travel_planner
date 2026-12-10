@@ -9,6 +9,7 @@ Exit codes: 0 all good, 1 a hard rule failed (blocks deploy), 2 only soft scores
 worse than the baseline (warning; CI shows it as a non-blocking warning).
 Reports are written to evals/reports/ (JSON + Markdown).
 """
+
 from __future__ import annotations
 
 import argparse
@@ -106,14 +107,29 @@ async def build_ctx(sc: dict, mode: str, notes: list[str] | None = None) -> Ctx:
         judge = None
         if mode == "live" and itin.narrative:
             judge = (await llm.json_chat(JUDGE_PROMPT, itin.narrative)).get("names", [])
-    return Ctx(scenario=sc, mode=mode, req=req, itin=itin, ranked=ranked, tally=tally, saved=saved,
-               verifier_results=drafts, judge_names=judge)
+    return Ctx(
+        scenario=sc,
+        mode=mode,
+        req=req,
+        itin=itin,
+        ranked=ranked,
+        tally=tally,
+        saved=saved,
+        verifier_results=drafts,
+        judge_names=judge,
+    )
 
 
 async def run_scenario(sc: dict, mode: str) -> dict:
     t0 = time.perf_counter()
     notes: list[str] = []
-    result: dict = {"name": sc["name"], "description": sc.get("description", ""), "hard": {}, "soft": {}, "notes": notes}
+    result: dict = {
+        "name": sc["name"],
+        "description": sc.get("description", ""),
+        "hard": {},
+        "soft": {},
+        "notes": notes,
+    }
     try:
         ctx = await build_ctx(sc, mode, notes)
     except Exception as e:
@@ -132,8 +148,11 @@ async def run_scenario(sc: dict, mode: str) -> dict:
         result[chk.kind][chk.name] = value
     notes.extend(sc.pop("_notes", []))
     result["plan"] = [
-        {"date": str(d.date), "area": d.neighborhood,
-         "stops": [f"{s.start:%H:%M} {s.candidate.name} (${s.candidate.cost_per_person_usd:g})" for s in d.stops]}
+        {
+            "date": str(d.date),
+            "area": d.neighborhood,
+            "stops": [f"{s.start:%H:%M} {s.candidate.name} (${s.candidate.cost_per_person_usd:g})" for s in d.stops],
+        }
         for d in itin.days
     ]
     result["total_usd"] = itin.total_cost_per_person_usd
@@ -169,7 +188,11 @@ def data_freshness() -> list[str]:
     except Exception:
         return ["fares.json has no valid _checked date: re-check MTA fares and set it"]
     age = (date.today() - checked).days
-    return [f"fares.json was last checked {age} days ago ({checked}); re-check MTA fares"] if age > FARES_MAX_AGE_DAYS else []
+    return (
+        [f"fares.json was last checked {age} days ago ({checked}); re-check MTA fares"]
+        if age > FARES_MAX_AGE_DAYS
+        else []
+    )
 
 
 def summarize(results: list[dict]) -> dict:
@@ -181,15 +204,17 @@ def summarize(results: list[dict]) -> dict:
     return {k: round(sum(v) / len(v), 3) for k, v in soft.items()}
 
 
-def to_markdown(mode: str, results: list[dict], hard_fails: list[str], regressions: list[str],
-                stale: list[str], means: dict) -> str:
+def to_markdown(
+    mode: str, results: list[dict], hard_fails: list[str], regressions: list[str], stale: list[str], means: dict
+) -> str:
     hard_names = [c.name for c in REGISTRY if c.kind == "hard" and mode in c.modes]
     lines = [f"# Itinerary eval ({mode})", ""]
     status = "FAIL" if hard_fails else "WARN" if regressions or stale else "PASS"
-    lines += [f"**{status}**: {len(results)} scenarios, {len(hard_fails)} hard-rule failures, "
-              f"{len(regressions)} warnings", ""]
-    lines += ["## Hard rules", "", "| scenario | " + " | ".join(hard_names) + " |",
-              "|---|" + "---|" * len(hard_names)]
+    lines += [
+        f"**{status}**: {len(results)} scenarios, {len(hard_fails)} hard-rule failures, {len(regressions)} warnings",
+        "",
+    ]
+    lines += ["## Hard rules", "", "| scenario | " + " | ".join(hard_names) + " |", "|---|" + "---|" * len(hard_names)]
     for r in results:
         cells = []
         for h in hard_names:
@@ -201,11 +226,19 @@ def to_markdown(mode: str, results: list[dict], hard_fails: list[str], regressio
     if hard_fails:
         lines += ["", "### Failures", ""] + [f"- {f}" for f in hard_fails]
     soft_names = [c.name for c in REGISTRY if c.kind == "soft" and mode in c.modes]
-    lines += ["", "## Soft scores (warn-only)", "", "| scenario | " + " | ".join(soft_names) + " |",
-              "|---|" + "---|" * len(soft_names)]
+    lines += [
+        "",
+        "## Soft scores (warn-only)",
+        "",
+        "| scenario | " + " | ".join(soft_names) + " |",
+        "|---|" + "---|" * len(soft_names),
+    ]
     for r in results:
-        lines.append(f"| {r['name']} | " + " | ".join("" if r["soft"].get(s) is None else f"{r['soft'][s]:g}"
-                                                     for s in soft_names) + " |")
+        lines.append(
+            f"| {r['name']} | "
+            + " | ".join("" if r["soft"].get(s) is None else f"{r['soft'][s]:g}" for s in soft_names)
+            + " |"
+        )
     lines.append("| **mean** | " + " | ".join("" if s not in means else f"**{means[s]:g}**" for s in soft_names) + " |")
     if regressions:
         lines += ["", "### Warnings (worse than baseline, known issues)", ""] + [f"- {x}" for x in regressions]
@@ -271,16 +304,36 @@ async def main_async(args) -> int:
         for r in results:
             if "pipeline_ran" not in r["hard"]:
                 base[r["name"]] = r["soft"]
-        BASELINE.write_text(json.dumps({"_README": "Soft scores accepted as normal. Update with "
-                                        "`python -m evals.run --update-baseline` when a change is intentional.",
-                                        "scenarios": dict(sorted(base.items()))}, indent=2) + "\n")
+        BASELINE.write_text(
+            json.dumps(
+                {
+                    "_README": "Soft scores accepted as normal. Update with "
+                    "`python -m evals.run --update-baseline` when a change is intentional.",
+                    "scenarios": dict(sorted(base.items())),
+                },
+                indent=2,
+            )
+            + "\n"
+        )
         print(f"Baseline updated for {len(results)} scenario(s): {BASELINE}")
         regressions = []
 
     REPORTS.mkdir(exist_ok=True)
-    (REPORTS / f"{mode}-latest.json").write_text(json.dumps(
-        {"mode": mode, "hard_failures": hard_fails, "known_issues": known, "regressions": regressions, "stale_data": stale,
-         "means": means, "scenarios": results}, indent=2, default=str))
+    (REPORTS / f"{mode}-latest.json").write_text(
+        json.dumps(
+            {
+                "mode": mode,
+                "hard_failures": hard_fails,
+                "known_issues": known,
+                "regressions": regressions,
+                "stale_data": stale,
+                "means": means,
+                "scenarios": results,
+            },
+            indent=2,
+            default=str,
+        )
+    )
     md = to_markdown(mode, results, hard_fails, regressions + known, stale, means)
     (REPORTS / f"{mode}-latest.md").write_text(md)
 
@@ -299,8 +352,10 @@ async def main_async(args) -> int:
         print(f"\nFAIL: {len(hard_fails)} hard-rule failure(s).")
         return 1
     if regressions or stale or known:
-        print(f"\nWARN: {len(regressions)} soft score(s) worse than baseline, {len(known)} known issue(s), "
-              f"{len(stale)} data warning(s). Not blocking.")
+        print(
+            f"\nWARN: {len(regressions)} soft score(s) worse than baseline, {len(known)} known issue(s), "
+            f"{len(stale)} data warning(s). Not blocking."
+        )
         return 2
     print("\nPASS")
     return 0

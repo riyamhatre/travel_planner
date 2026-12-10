@@ -9,16 +9,34 @@ from app.tools import routes  # noqa: E402
 
 ROUTE = {
     "duration": "1500s",
-    "legs": [{"steps": [
-        {"travelMode": "WALK", "staticDuration": "180s"},
-        {"travelMode": "WALK", "staticDuration": "60s"},
-        {"travelMode": "TRANSIT", "staticDuration": "960s", "transitDetails": {
-            "stopDetails": {"departureStop": {"name": "116 St-Columbia University"}, "arrivalStop": {"name": "Chambers St"}},
-            "transitLine": {"nameShort": "1", "color": "#ee352e", "textColor": "#ffffff",
-                            "vehicle": {"type": "SUBWAY"}, "agencies": [{"name": "MTA New York City Transit"}]},
-            "stopCount": 14, "headsign": "South Ferry"}},
-        {"travelMode": "WALK", "staticDuration": "300s"},
-    ]}],
+    "legs": [
+        {
+            "steps": [
+                {"travelMode": "WALK", "staticDuration": "180s"},
+                {"travelMode": "WALK", "staticDuration": "60s"},
+                {
+                    "travelMode": "TRANSIT",
+                    "staticDuration": "960s",
+                    "transitDetails": {
+                        "stopDetails": {
+                            "departureStop": {"name": "116 St-Columbia University"},
+                            "arrivalStop": {"name": "Chambers St"},
+                        },
+                        "transitLine": {
+                            "nameShort": "1",
+                            "color": "#ee352e",
+                            "textColor": "#ffffff",
+                            "vehicle": {"type": "SUBWAY"},
+                            "agencies": [{"name": "MTA New York City Transit"}],
+                        },
+                        "stopCount": 14,
+                        "headsign": "South Ferry",
+                    },
+                },
+                {"travelMode": "WALK", "staticDuration": "300s"},
+            ]
+        }
+    ],
 }
 
 
@@ -44,8 +62,25 @@ def test_parse_leg_steps_lines_and_walk_merge():
 
 
 def test_out_of_scope_transit_is_flagged():
-    path = {"duration": "900s", "legs": [{"steps": [{"staticDuration": "900s", "transitDetails": {
-        "transitLine": {"name": "PATH", "vehicle": {"type": "SUBWAY"}, "agencies": [{"name": "Port Authority Trans-Hudson"}]}}}]}]}
+    path = {
+        "duration": "900s",
+        "legs": [
+            {
+                "steps": [
+                    {
+                        "staticDuration": "900s",
+                        "transitDetails": {
+                            "transitLine": {
+                                "name": "PATH",
+                                "vehicle": {"type": "SUBWAY"},
+                                "agencies": [{"name": "Port Authority Trans-Hudson"}],
+                            }
+                        },
+                    }
+                ]
+            }
+        ],
+    }
     assert routes.parse_leg(path, "A", "B", "k").out_of_scope
 
 

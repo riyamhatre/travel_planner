@@ -14,6 +14,7 @@ social save across town, a museum closed on Mondays, a $200 tasting menu...
 Travel time model: straight-line km between two points, walking under 1 km,
 otherwise subway at roughly 6 min + 3.2 min/km, $3 fare.
 """
+
 from __future__ import annotations
 
 import hashlib
@@ -83,16 +84,26 @@ def _periods(days: list[int], open_: str, close: str) -> list[dict]:
     ch, cm = map(int, close.split(":"))
     overnight = (ch, cm) <= (oh, om)
     return [
-        {"open": {"day": d, "hour": oh, "minute": om},
-         "close": {"day": (d + 1) % 7 if overnight else d, "hour": ch, "minute": cm}}
+        {
+            "open": {"day": d, "hour": oh, "minute": om},
+            "close": {"day": (d + 1) % 7 if overnight else d, "hour": ch, "minute": cm},
+        }
         for d in days
     ]
 
 
 def _google_place(
-    name: str, lat: float, lng: float, types: list[str], *, primary: str | None = None,
-    price_level: int | None = None, price_usd: float | None = None, rating: float | None = None,
-    hours: dict | None = None, address: str | None = None,
+    name: str,
+    lat: float,
+    lng: float,
+    types: list[str],
+    *,
+    primary: str | None = None,
+    price_level: int | None = None,
+    price_usd: float | None = None,
+    rating: float | None = None,
+    hours: dict | None = None,
+    address: str | None = None,
 ) -> dict:
     """A dict shaped like a Places API (New) result, so the app's real parser runs."""
     p: dict[str, Any] = {
@@ -161,9 +172,16 @@ class FakeWorld:
         if lat is None:
             lat, lng = _near(center, spec["name"])
         return _google_place(
-            spec["name"], lat, lng, spec.get("types", ["tourist_attraction"]), primary=spec.get("primary"),
-            price_level=spec.get("price_level"), price_usd=spec.get("price_usd"), rating=spec.get("rating", 4.5),
-            hours=spec.get("hours"), address=spec.get("address"),
+            spec["name"],
+            lat,
+            lng,
+            spec.get("types", ["tourist_attraction"]),
+            primary=spec.get("primary"),
+            price_level=spec.get("price_level"),
+            price_usd=spec.get("price_usd"),
+            rating=spec.get("rating", 4.5),
+            hours=spec.get("hours"),
+            address=spec.get("address"),
         )
 
     def _generated(self, hood: str, what: str, cuisine: str | None, max_price_level: int | None) -> list[dict]:
@@ -182,30 +200,53 @@ class FakeWorld:
                 name = f"{title} {cu.title()} {['Kitchen', 'House', 'Table', 'Diner'][i]}"
                 lvl = 1 + _h(name, "lvl") % 3
                 closed_monday = _h(name, "mon") % 4 == 0
-                add(name, [f"{cu}_restaurant", "restaurant", "food"], price_level=lvl,
-                    hours={"days": [0, 2, 3, 4, 5, 6] if closed_monday else DAILY, "open": "11:30", "close": "22:00"})
+                add(
+                    name,
+                    [f"{cu}_restaurant", "restaurant", "food"],
+                    price_level=lvl,
+                    hours={"days": [0, 2, 3, 4, 5, 6] if closed_monday else DAILY, "open": "11:30", "close": "22:00"},
+                )
         elif what == "cafes":
             for suffix in ("Coffee", "Espresso Bar", "Tea Room"):
-                add(f"{title} {suffix}", ["cafe", "food"], primary="cafe", price_level=1,
-                    hours={"open": "07:00", "close": "18:00"})
+                add(
+                    f"{title} {suffix}",
+                    ["cafe", "food"],
+                    primary="cafe",
+                    price_level=1,
+                    hours={"open": "07:00", "close": "18:00"},
+                )
         elif what == "parks and gardens":
             for suffix in ("Park", "Community Garden"):
                 add(f"{title} {suffix}", ["park"])
         elif what == "museums":
-            add(f"Museum of {title}", ["museum", "tourist_attraction"], price_usd=30,
-                hours={"days": [0, 3, 4, 5, 6], "open": "10:00", "close": "17:00"})  # closed Mon + Tue
-            add(f"{title} Historical Society", ["museum"],  # no price listed: the app assumes a typical one
-                hours={"open": "10:00", "close": "17:30"})
+            add(
+                f"Museum of {title}",
+                ["museum", "tourist_attraction"],
+                price_usd=30,
+                hours={"days": [0, 3, 4, 5, 6], "open": "10:00", "close": "17:00"},
+            )  # closed Mon + Tue
+            add(
+                f"{title} Historical Society",
+                ["museum"],  # no price listed: the app assumes a typical one
+                hours={"open": "10:00", "close": "17:30"},
+            )
         elif what == "shops and markets":
             add(f"{title} Market", ["market", "store"], price_level=1, hours={"open": "09:00", "close": "19:00"})
             add(f"{title} Vintage", ["store"], hours={"days": [0, 2, 3, 4, 5, 6], "open": "11:00", "close": "19:00"})
         elif what == "things to do":
             add(f"{title} Escape Room", ["tourist_attraction"], price_usd=40, hours={"open": "12:00", "close": "23:00"})
-            add(f"{title} Walking Tour", ["tourist_attraction"], price_usd=25, hours={"open": "10:00", "close": "16:00"})
+            add(
+                f"{title} Walking Tour", ["tourist_attraction"], price_usd=25, hours={"open": "10:00", "close": "16:00"}
+            )
         elif what == "bars":
             for suffix in ("Tavern", "Cocktail Club", "Wine Bar"):
-                add(f"{title} {suffix}", ["bar"], primary="bar", price_level=2,
-                    hours={"open": "17:00", "close": "02:00"})
+                add(
+                    f"{title} {suffix}",
+                    ["bar"],
+                    primary="bar",
+                    price_level=2,
+                    hours={"open": "17:00", "close": "02:00"},
+                )
         if max_price_level:
             out = [p for p in out if "priceLevel" not in p or PRICE_LEVELS.index(p["priceLevel"]) < max_price_level]
         return out
@@ -220,7 +261,13 @@ class FakeWorld:
             first = q.split(",")[0].lower()
             if first in self.hood_by_name:
                 lat_, lng_ = self.center(self.hood_by_name[first])
-                return [{"id": f"hood-{first}", "displayName": {"text": first}, "location": {"latitude": lat_, "longitude": lng_}}]
+                return [
+                    {
+                        "id": f"hood-{first}",
+                        "displayName": {"text": first},
+                        "location": {"latitude": lat_, "longitude": lng_},
+                    }
+                ]
             return []  # verify_place on something that doesn't exist
         hood = self._hood_in(q)
         if not hood:
@@ -230,8 +277,15 @@ class FakeWorld:
         if what.endswith("restaurants") and what != "restaurants":
             cuisine, what = what.removesuffix(" restaurants").strip(), "restaurants"
         found = self._generated(hood, what, cuisine, max_price_level)
-        kind_types = {"restaurants": "restaurant", "cafes": "cafe", "parks and gardens": "park", "museums": "museum",
-                      "shops and markets": "store", "things to do": "tourist_attraction", "bars": "bar"}
+        kind_types = {
+            "restaurants": "restaurant",
+            "cafes": "cafe",
+            "parks and gardens": "park",
+            "museums": "museum",
+            "shops and markets": "store",
+            "things to do": "tourist_attraction",
+            "bars": "bar",
+        }
         wanted_type = kind_types.get(what)
         for spec in self.extra_places:  # scenario places show up in matching searches in their neighborhood
             if spec.get("hood") == hood and wanted_type and any(wanted_type in t for t in spec.get("types", [])):
@@ -248,13 +302,18 @@ class FakeWorld:
             mins = round(6 + km * 3.2)
             fare = 3.0
             line = "A" if _h(from_name, to_name) % 2 else "4"
-            steps = [Step(mode="WALK", minutes=4), Step(mode="SUBWAY", minutes=mins - 6, line=SubwayLine(name=line)),
-                     Step(mode="WALK", minutes=2)]
+            steps = [
+                Step(mode="WALK", minutes=4),
+                Step(mode="SUBWAY", minutes=mins - 6, line=SubwayLine(name=line)),
+                Step(mode="WALK", minutes=2),
+            ]
         facts = [
             Fact(key=f"leg.{key}.duration_min", value=mins, source="Fake routes (offline eval)"),
             Fact(key=f"leg.{key}.km", value=round(km, 1), source="Fake routes (offline eval)"),
         ]
-        return Leg(from_name=from_name, to_name=to_name, duration_min=mins, fare_usd=fare or None, steps=steps, facts=facts)
+        return Leg(
+            from_name=from_name, to_name=to_name, duration_min=mins, fare_usd=fare or None, steps=steps, facts=facts
+        )
 
     # ---- Events ---------------------------------------------------------- #
     async def events_search(self, area: str, start: date, end: date, query: str = "events"):
@@ -265,14 +324,20 @@ class FakeWorld:
                 continue
             day = self.start + timedelta(days=e.get("day_offset", 0))
             lat, lng = _near(self.center(hood), e["name"])
-            out.append({
-                "event_id": "evt-" + slug(e["name"]),
-                "name": e["name"],
-                "start_time": f"{day.isoformat()} {e.get('time', '19:00')}:00",
-                "venue": {"name": e.get("venue", "Fake Hall"), "latitude": lat, "longitude": lng,
-                          "full_address": "1 Fake Ave, New York, NY 10001"},
-                "link": "https://events.example/" + slug(e["name"]),
-            })
+            out.append(
+                {
+                    "event_id": "evt-" + slug(e["name"]),
+                    "name": e["name"],
+                    "start_time": f"{day.isoformat()} {e.get('time', '19:00')}:00",
+                    "venue": {
+                        "name": e.get("venue", "Fake Hall"),
+                        "latitude": lat,
+                        "longitude": lng,
+                        "full_address": "1 Fake Ave, New York, NY 10001",
+                    },
+                    "link": "https://events.example/" + slug(e["name"]),
+                }
+            )
         return out
 
     # ---- LLM ------------------------------------------------------------- #
@@ -328,4 +393,3 @@ def offline(scenario: dict, hood_names: dict[str, str]):
         stack.enter_context(patch.object(notes, "get_settings", lambda: _OfflineSettings()))  # "has a key": read notes
         stack.enter_context(patch.object(llm, "json_vision", _no_network))
         yield w
-

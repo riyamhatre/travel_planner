@@ -1,16 +1,29 @@
 """MTA fare rules: one free transfer within 2 h (not subway->subway), $35 weekly cap."""
+
 from datetime import datetime, timedelta
 
 from app.fares import charge_rides, entries
 from app.models import Leg, Step
 
-RULES = {"usd": 3.0, "transfer_min": 120, "cap_usd": 35.0, "cap_days": 7, "url": "fare", "transfer_url": "xfer", "cap_url": "cap"}
+RULES = {
+    "usd": 3.0,
+    "transfer_min": 120,
+    "cap_usd": 35.0,
+    "cap_days": 7,
+    "url": "fare",
+    "transfer_url": "xfer",
+    "cap_url": "cap",
+}
 T0 = datetime(2026, 12, 5, 10, 0)
 
 
 def leg(*modes, minutes=10):
-    return Leg(from_name="a", to_name="b", duration_min=minutes * len(modes),
-               steps=[Step(mode=m, minutes=minutes) for m in modes])
+    return Leg(
+        from_name="a",
+        to_name="b",
+        duration_min=minutes * len(modes),
+        steps=[Step(mode=m, minutes=minutes) for m in modes],
+    )
 
 
 def at(h, m=0):
@@ -46,8 +59,12 @@ def test_only_one_free_transfer_per_fare():
 
 
 def test_transfer_window_is_two_hours():
-    long_bus = Leg(from_name="a", to_name="b", duration_min=130,
-                   steps=[Step(mode="BUS", minutes=125), Step(mode="SUBWAY", minutes=5)])
+    long_bus = Leg(
+        from_name="a",
+        to_name="b",
+        duration_min=130,
+        steps=[Step(mode="BUS", minutes=125), Step(mode="SUBWAY", minutes=5)],
+    )
     assert usd([(at(0), long_bus)]) == [6.0]
 
 

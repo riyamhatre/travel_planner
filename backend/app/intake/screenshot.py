@@ -1,4 +1,5 @@
 """Social import: screenshots, captions and links -> Google-verified NYC places."""
+
 from __future__ import annotations
 
 import math

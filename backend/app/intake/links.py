@@ -8,6 +8,7 @@
 - Instagram: its API needs Meta app review, so we ask for a screenshot or the
              pasted caption instead.
 """
+
 from __future__ import annotations
 
 import json
@@ -64,7 +65,9 @@ def parse_tiktok_page(html: str) -> str:
         data = json.loads(m.group(1))
     except json.JSONDecodeError:
         return ""
-    item = (((data.get("__DEFAULT_SCOPE__") or {}).get("webapp.video-detail") or {}).get("itemInfo") or {}).get("itemStruct") or {}
+    item = (((data.get("__DEFAULT_SCOPE__") or {}).get("webapp.video-detail") or {}).get("itemInfo") or {}).get(
+        "itemStruct"
+    ) or {}
     parts = [(item.get("desc") or "").strip()]
     poi = item.get("poi") or {}
     if poi.get("name"):
@@ -95,13 +98,17 @@ async def fetch_link_text(url: str) -> ImportText:
     if kind == "tiktok":
         text = await _tiktok_text(url)
         if not text:
-            raise LinkNotSupported("Couldn't read that TikTok's caption. Add a screenshot or paste the caption instead.")
+            raise LinkNotSupported(
+                "Couldn't read that TikTok's caption. Add a screenshot or paste the caption instead."
+            )
         return ImportText(text=text, source="TikTok caption", url=url)
     if kind == "youtube":
         key = get_settings().youtube_api_key
         vid = youtube_id(url)
         if not key:
-            raise LinkNotSupported("YouTube import isn't set up yet (missing YOUTUBE_API_KEY). Paste the description instead.")
+            raise LinkNotSupported(
+                "YouTube import isn't set up yet (missing YOUTUBE_API_KEY). Paste the description instead."
+            )
         if not vid:
             raise LinkNotSupported("That doesn't look like a YouTube video link.")
         data = await fetch_json(
@@ -114,10 +121,14 @@ async def fetch_link_text(url: str) -> ImportText:
         if not items:
             raise LinkNotSupported("That YouTube video is private or doesn't exist.")
         sn = items[0]["snippet"]
-        return ImportText(text=f"{sn.get('title', '')}\n{sn.get('description', '')}", source="YouTube title and description", url=url)
+        return ImportText(
+            text=f"{sn.get('title', '')}\n{sn.get('description', '')}", source="YouTube title and description", url=url
+        )
     if kind == "instagram":
         raise LinkNotSupported("Instagram links can't be read directly. Add a screenshot or paste the caption.")
-    raise LinkNotSupported("Only TikTok and YouTube links can be read. For other posts, add a screenshot or paste the text.")
+    raise LinkNotSupported(
+        "Only TikTok and YouTube links can be read. For other posts, add a screenshot or paste the text."
+    )
 
 
 _URL = re.compile(r"https?://\S+")

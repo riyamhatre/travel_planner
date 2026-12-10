@@ -1,4 +1,5 @@
 """Web-search price lookup: only sourced, quoted prices are accepted."""
+
 import asyncio
 
 import pytest
@@ -23,23 +24,28 @@ def test_accepts_quoted_price_from_searched_site():
 
 
 def test_accepts_subdomain_of_searched_site():
-    got = prices.parse_answer(ans(16, "General admission: $16", "https://www.brooklynmuseum.org/visit"),
-                              ["https://shop.brooklynmuseum.org/?utm_source=openai"])
+    got = prices.parse_answer(
+        ans(16, "General admission: $16", "https://www.brooklynmuseum.org/visit"),
+        ["https://shop.brooklynmuseum.org/?utm_source=openai"],
+    )
     assert got and got["price_usd"] == 16
 
 
-@pytest.mark.parametrize("text, searched", [
-    (ans(None, None), MOMA),                                     # nothing found
-    (ans(30, "Adults $25"), MOMA),                               # quote doesn't match the price
-    (ans(30, "Adult admission"), MOMA),                          # no price in the quote
-    (ans(30, "Adults $30", "https://tripadvisor.com/moma"), MOMA),  # site it never opened
-    (ans(30, "Adults $30", "javascript://moma.org/x"), MOMA),     # not a web link
-    (ans(30, "Adults $30", "https://moma.org/press/docs/x.pdf"), MOMA),  # old press release
-    (ans(30, "Adults $30", "https://moma.org/news/2019"), MOMA),  # news page
-    (ans(0, "Tickets available"), MOMA),                         # "free" without saying so
-    (ans(9999, "$9999"), MOMA),                                  # implausible
-    ("I couldn't find it.", MOMA),                               # not JSON
-])
+@pytest.mark.parametrize(
+    "text, searched",
+    [
+        (ans(None, None), MOMA),  # nothing found
+        (ans(30, "Adults $25"), MOMA),  # quote doesn't match the price
+        (ans(30, "Adult admission"), MOMA),  # no price in the quote
+        (ans(30, "Adults $30", "https://tripadvisor.com/moma"), MOMA),  # site it never opened
+        (ans(30, "Adults $30", "javascript://moma.org/x"), MOMA),  # not a web link
+        (ans(30, "Adults $30", "https://moma.org/press/docs/x.pdf"), MOMA),  # old press release
+        (ans(30, "Adults $30", "https://moma.org/news/2019"), MOMA),  # news page
+        (ans(0, "Tickets available"), MOMA),  # "free" without saying so
+        (ans(9999, "$9999"), MOMA),  # implausible
+        ("I couldn't find it.", MOMA),  # not JSON
+    ],
+)
 def test_rejects_unsourced_or_mismatched(text, searched):
     assert prices.parse_answer(text, searched) is None
 
@@ -61,8 +67,13 @@ def test_fill_missing_only_unpriced_activities_top_n(monkeypatch):
 
     monkeypatch.setattr(prices, "_cached_lookup", fake_lookup)
     monkeypatch.setattr(prices.get_settings(), "openai_api_key", "sk-test")
-    cands = [_c("museum", score=5), _c("nope", score=4), _c("low", score=1), _c("priced", known=True, score=9),
-             _c("food", kind="food", score=9)]
+    cands = [
+        _c("museum", score=5),
+        _c("nope", score=4),
+        _c("low", score=1),
+        _c("priced", known=True, score=9),
+        _c("food", kind="food", score=9),
+    ]
     asyncio.run(prices.fill_missing_prices(cands, limit=2))
 
     assert asked == ["museum", "nope"]  # highest-scored unpriced activities only
@@ -112,10 +123,18 @@ def test_places_sets_typical_only_for_paid_attractions():
     from app.tools import places
 
     def p(types, **extra):
-        return {"id": "x", "displayName": {"text": "X"}, "types": types, "location": {"latitude": 40.7, "longitude": -74.0}, **extra}
+        return {
+            "id": "x",
+            "displayName": {"text": "X"},
+            "types": types,
+            "location": {"latitude": 40.7, "longitude": -74.0},
+            **extra,
+        }
 
     assert places.to_candidate(p(["museum", "tourist_attraction"]), "activity", set(), None, 2).typical_cost_usd == 25
-    assert places.to_candidate(p(["art_gallery"]), "activity", set(), None, 2).typical_cost_usd is None  # galleries: mostly free
+    assert (
+        places.to_candidate(p(["art_gallery"]), "activity", set(), None, 2).typical_cost_usd is None
+    )  # galleries: mostly free
     assert places.to_candidate(p(["park"]), "activity", set(), None, 2).cost_per_person_usd == 0  # free park, unchanged
     # Google files "Museum of Nostalgia" as a toy_store: the name still marks it as a museum
     nostalgia = p(["toy_store", "store"], displayName={"text": "Museum of Nostalgia"})

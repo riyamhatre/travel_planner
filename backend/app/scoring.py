@@ -1,4 +1,5 @@
 """Group preference scoring: interests, cuisines, vetoes, votes and social saves."""
+
 from __future__ import annotations
 
 import re
@@ -33,12 +34,28 @@ def vote_score(tally: Counter | None) -> float:
 
 # Everyday words people type in a veto -> the app's interest tags ("no bars" = no nightlife)
 VETO_SYNONYMS = {
-    "bar": "nightlife", "bars": "nightlife", "pub": "nightlife", "pubs": "nightlife", "club": "nightlife",
-    "clubs": "nightlife", "clubbing": "nightlife", "drinking": "nightlife", "drinks": "nightlife",
-    "museum": "museums", "gallery": "museums", "galleries": "museums",
-    "park": "nature", "parks": "nature", "hiking": "nature", "outdoors": "nature",
-    "shop": "shopping", "shops": "shopping", "stores": "shopping", "malls": "shopping",
-    "cafe": "cafes", "coffee": "cafes",
+    "bar": "nightlife",
+    "bars": "nightlife",
+    "pub": "nightlife",
+    "pubs": "nightlife",
+    "club": "nightlife",
+    "clubs": "nightlife",
+    "clubbing": "nightlife",
+    "drinking": "nightlife",
+    "drinks": "nightlife",
+    "museum": "museums",
+    "gallery": "museums",
+    "galleries": "museums",
+    "park": "nature",
+    "parks": "nature",
+    "hiking": "nature",
+    "outdoors": "nature",
+    "shop": "shopping",
+    "shops": "shopping",
+    "stores": "shopping",
+    "malls": "shopping",
+    "cafe": "cafes",
+    "coffee": "cafes",
 }
 
 

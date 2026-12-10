@@ -4,6 +4,7 @@ Returns a `Leg` with step-by-step directions and real line colors from Google.
 Fares: Google usually doesn't return one for NYC, so we fall back to the flat
 MTA fare in app/data/fares.json (filled in by hand from MTA's site).
 """
+
 from __future__ import annotations
 
 import json
@@ -120,7 +121,9 @@ def parse_leg(route: dict, from_name: str, to_name: str, key: str) -> Leg | None
                 Step(
                     mode=mode,
                     minutes=mins,
-                    line=SubwayLine(name=name, color=line.get("color"), text_color=line.get("textColor"), vehicle=vehicle),
+                    line=SubwayLine(
+                        name=name, color=line.get("color"), text_color=line.get("textColor"), vehicle=vehicle
+                    ),
                     from_stop=(stop.get("departureStop") or {}).get("name"),
                     to_stop=(stop.get("arrivalStop") or {}).get("name"),
                     stops=td.get("stopCount"),

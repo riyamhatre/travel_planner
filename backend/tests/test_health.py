@@ -1,4 +1,5 @@
 """Smoke-test endpoint. CI checks /health after each deploy: Cloud Run answers /healthz itself with a 404."""
+
 import pytest
 
 pytest.importorskip("httpx")

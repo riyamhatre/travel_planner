@@ -4,6 +4,7 @@ The key idea: every factual value the app shows (price, travel time, rating,
 opening hours) is a `Fact` with a source and a fetch timestamp. The LLM is
 never allowed to introduce a number that isn't backed by a Fact.
 """
+
 from __future__ import annotations
 
 from datetime import UTC, date, datetime, time
@@ -72,7 +73,9 @@ class NoteRules(BaseModel):
 
     days: list[DayRules] = Field(default_factory=list)  # one per trip day; empty = every day as usual
     avoid: list[str] = Field(default_factory=list)  # whole trip, works like a veto: "bars", "Williamsburg"
-    applied: list[str] = Field(default_factory=list)  # for the plan's notes: "the last day (Sun, Dec 13): ends by 4:00 PM"
+    applied: list[str] = Field(
+        default_factory=list
+    )  # for the plan's notes: "the last day (Sun, Dec 13): ends by 4:00 PM"
     unhandled: list[str] = Field(default_factory=list)  # parts of the notes the planner can't do
     unread: bool = False  # the notes couldn't be read (AI unavailable): the usual day is planned
 
@@ -228,6 +231,7 @@ class CostBreakdown(BaseModel):
 
 class MemberMatch(BaseModel):
     """Which of a person's interests made the plan."""
+
     got: list[str] = Field(default_factory=list)
     missed: list[str] = Field(default_factory=list)
 

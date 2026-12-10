@@ -20,6 +20,7 @@ Google's address, as Google writes it ("5th Ave", not "Fifth"); use it for chain
 
 Exit codes: 0 fine, 2 below the warning thresholds (never blocks: warn-only).
 """
+
 from __future__ import annotations
 
 import argparse
@@ -69,11 +70,13 @@ def _address_ok(exp: dict, addr: str) -> bool:
     return not need or any(n.strip() in (addr or "").lower() for n in need.split("|"))
 
 
-def score_case(expected: list[dict], extracted: list[str], saved: list[tuple[str, str]],
-               also_ok: list[dict] | None = None) -> dict:
+def score_case(
+    expected: list[dict], extracted: list[str], saved: list[tuple[str, str]], also_ok: list[dict] | None = None
+) -> dict:
     """Pure scoring, unit-tested. `saved` = [(Google name, Google address)] that the user would get.
     `also_ok`: places that are fine to save but not required (a mall the stalls are in)."""
     also_ok = also_ok or []
+
     def saved_ok(exp: dict) -> bool:
         return any(_matches(n, exp) and _address_ok(exp, addr) for n, addr in saved)
 
@@ -108,8 +111,15 @@ async def run_case(case: dict) -> dict:
     extracted, verified, notices = await import_places(text, images)
     saved = [(v.candidate.name, v.candidate.address or "") for v in verified if v.verified and v.candidate]
     s = score_case(case.get("expected", []), [e.name for e in extracted], saved, case.get("also_ok"))
-    s.update(id=case["id"], type=case["type"], notices=notices, extracted=[e.name for e in extracted],
-             saved=[f"{n} ({a})" for n, a in saved], saved_raw=saved, known_issue=case.get("known_issue"))
+    s.update(
+        id=case["id"],
+        type=case["type"],
+        notices=notices,
+        extracted=[e.name for e in extracted],
+        saved=[f"{n} ({a})" for n, a in saved],
+        saved_raw=saved,
+        known_issue=case.get("known_issue"),
+    )
     if notices and case["type"] == "link":
         s["unreadable"] = True  # e.g. TikTok blocked the request: a different failure than a wrong answer
     return s
@@ -126,7 +136,8 @@ def report(all_results: list[dict]) -> tuple[str, bool]:
     none_cases = [r for r in results if r["expected"] == 0]
     recall = right / exp if exp else 1.0
     lines = [
-        "# Social import eval", "",
+        "# Social import eval",
+        "",
         f"- cases: {len(results)} ({sum(r['ok'] for r in results)} fully right)",
         f"- **saved correctly: {right}/{exp} ({recall:.0%})**  (warn below {MIN_RECALL:.0%})",
         f"- extracted by the LLM: {extracted_right}/{exp}; lost at Google verification: {extracted_right - right}",
@@ -134,16 +145,24 @@ def report(all_results: list[dict]) -> tuple[str, bool]:
         f"- posts with no place handled right: {sum(r['ok'] for r in none_cases)}/{len(none_cases)}",
         f"- links that couldn't be read: {sum(1 for r in results if r.get('unreadable'))}",
         f"- known hard cases (not counted above): {len(known)}"
-        + (f", {sum(r['ok'] for r in known)} now passing: remove their known_issue marker" if any(r["ok"] for r in known) else ""),
-        "", "| case | type | ok | saved | missed | wrong saves |", "|---|---|---|---|---|---|",
+        + (
+            f", {sum(r['ok'] for r in known)} now passing: remove their known_issue marker"
+            if any(r["ok"] for r in known)
+            else ""
+        ),
+        "",
+        "| case | type | ok | saved | missed | wrong saves |",
+        "|---|---|---|---|---|---|",
     ]
     by_type: dict[str, list[dict]] = {}
     for r in all_results:
         if not r.get("known_issue"):
             by_type.setdefault(r["type"], []).append(r)
         mark = "✅" if r["ok"] else "⚠️ known" if r.get("known_issue") else "❌"
-        lines.append(f"| {r['id']} | {r['type']} | {mark} | {'; '.join(r['saved'])} | "
-                     f"{', '.join(r['missed'])} | {', '.join(r['wrong_saves'])} |")
+        lines.append(
+            f"| {r['id']} | {r['type']} | {mark} | {'; '.join(r['saved'])} | "
+            f"{', '.join(r['missed'])} | {', '.join(r['wrong_saves'])} |"
+        )
     lines += ["", "| type | cases | fully right |", "|---|---|---|"]
     lines += [f"| {t} | {len(rs)} | {sum(r['ok'] for r in rs)} |" for t, rs in sorted(by_type.items())]
     warn = recall < MIN_RECALL or wrong > MAX_WRONG_SAVES
@@ -162,9 +181,17 @@ async def run(only: list[str] | None) -> int:
         try:
             r = await run_case(c)
         except Exception as e:
-            r = {"id": c["id"], "type": c["type"], "expected": len(c.get("expected", [])), "extracted_right": 0,
-                 "saved_right": 0, "wrong_saves": [], "missed": [e["name"] for e in c.get("expected", [])],
-                 "saved": [f"crashed: {type(e).__name__}: {e}"], "ok": False}
+            r = {
+                "id": c["id"],
+                "type": c["type"],
+                "expected": len(c.get("expected", [])),
+                "extracted_right": 0,
+                "saved_right": 0,
+                "wrong_saves": [],
+                "missed": [e["name"] for e in c.get("expected", [])],
+                "saved": [f"crashed: {type(e).__name__}: {e}"],
+                "ok": False,
+            }
         label = "ok   " if r["ok"] else "KNOWN" if c.get("known_issue") else "MISS "
         print(f"{label} {r['id']:<36} saved={r['saved']} missed={r['missed']} wrong={r['wrong_saves']}")
         results.append(r)
@@ -180,6 +207,7 @@ async def run(only: list[str] | None) -> int:
 class _Ordered(argparse.Action):
     """Keeps --expect and --alias in the order typed, so each alias belongs to the
     --expect just before it."""
+
     def __call__(self, parser, namespace, value, option_string=None):
         items = getattr(namespace, "items", None) or []
         items.append((self.dest, value))
@@ -228,8 +256,11 @@ def rescore() -> int:
         saved = [tuple(x) for x in r.get("saved_raw") or [s.rsplit(" (", 1) for s in r["saved"] if " (" in s]]
         saved = [(n, a.removesuffix(")")) for n, a in saved]
         s = score_case(c.get("expected", []), r.get("extracted", []), saved, c.get("also_ok"))
-        s.update({k: r[k] for k in ("id", "type", "notices", "extracted", "saved") if k in r}, saved_raw=saved,
-                 known_issue=c.get("known_issue"))
+        s.update(
+            {k: r[k] for k in ("id", "type", "notices", "extracted", "saved") if k in r},
+            saved_raw=saved,
+            known_issue=c.get("known_issue"),
+        )
         if r.get("unreadable"):
             s["unreadable"] = True
         results.append(s)
@@ -276,9 +307,14 @@ def add(args) -> int:
     case["source"] = args.source
     data["cases"].append(case)
     CASES.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n")
+
     def show(e: dict) -> str:
-        return e["name"] + (f" @ {e['address_contains']}" if "address_contains" in e else "") + (
-            f" (aka {', '.join(e['aliases'])})" if e.get("aliases") else "")
+        return (
+            e["name"]
+            + (f" @ {e['address_contains']}" if "address_contains" in e else "")
+            + (f" (aka {', '.join(e['aliases'])})" if e.get("aliases") else "")
+        )
+
     print(f"Added {args.id}: " + ("; ".join(map(show, expected)) or "no place expected"))
     return 0
 

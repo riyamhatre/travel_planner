@@ -3,6 +3,7 @@
 Run this on the final plan text before showing it. If it fails, either
 regenerate the narrative or strip the offending sentences.
 """
+
 from __future__ import annotations
 
 import re

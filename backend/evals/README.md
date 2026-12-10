@@ -88,8 +88,9 @@ A warning also fires when `app/data/fares.json` hasn't been re-checked for 90 da
 **A new rule or score:** write one function in `checks.py`:
 
 ```python
-@hard("reservation_times_respected")          # list of problems, [] = pass
+@hard("reservation_times_respected")  # list of problems, [] = pass
 def reservation_times_respected(ctx): ...
+
 
 @soft("walking_minutes", better="lower", tol=5)  # a number, or None if not applicable
 def walking_minutes(ctx): ...
